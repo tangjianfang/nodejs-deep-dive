@@ -66,6 +66,8 @@ spy.mockRestore();
   process.memoryUsage()   ← 监控趋势
   node --inspect          ← Heap Snapshot
   v8.writeHeapSnapshot()  ← 手动快照
+  --heapsnapshot-signal=SIGUSR2 / --heapsnapshot-near-heap-limit  ← 线上免改代码抓快照
+  ⚠️ --inspect 默认只监听 127.0.0.1；别把 9229 暴露到公网
 ```
 
 🗣️ 演示 `demo-memory-leak.js`，观察内存变化。
@@ -75,13 +77,14 @@ spy.mockRestore();
 ## Slide 5 — CPU 热点分析
 
 ```bash
-# 1. 生成 CPU profile
-node --prof app.js
+# 1. 生成 CPU profile（推荐，内置，v22.4+ 起稳定）
+node --cpu-prof app.js        # → CPU.*.cpuprofile，Chrome DevTools / VS Code 直接打开看火焰图
 
-# 2. 分析（文字报告）
+# 2. 文字报告（V8 tick profiler）
+node --prof app.js
 node --prof-process isolate-*.log > profile.txt
 
-# 3. 火焰图（推荐）
+# 3. 一键火焰图 / 诊断
 npm install -g clinic
 clinic flame -- node app.js
 ```

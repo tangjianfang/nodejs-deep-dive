@@ -91,9 +91,9 @@ class AsyncCache {
   }
 
   async get(key) {
-    // 1. LRU 缓存命中
-    const cached = this._lru.get(key);
-    if (cached !== undefined) return cached;
+    // 1. LRU 缓存命中（且未过期）
+    const entry = this._lru.get(key);
+    if (entry !== undefined && Date.now() < entry.expiresAt) return entry.value;
 
     // 2. 正在加载（防击穿: 多个并发请求共享同一个 Promise）
     if (this._loading.has(key)) {
@@ -102,7 +102,7 @@ class AsyncCache {
 
     // 3. 加载数据
     const loadPromise = this._loader(key).then(value => {
-      this._lru.set(key, value);
+      this._lru.set(key, { value, expiresAt: Date.now() + this._ttl }); // ttl 选项此前被忽略，这里真正生效
       this._loading.delete(key);
       return value;
     }).catch(err => {
@@ -176,6 +176,13 @@ async function main() {
   await asyncCache.get('user:1');
   console.log(`第二次请求 DB 调用次数: ${dbCallCount} (命中缓存)`);
   console.log('LRU 命中率:', asyncCache._lru.hitRate);
+
+  // TTL 过期后重新加载
+  const shortLived = new AsyncCache(async (key) => ({ id: key, at: Date.now() }), { capacity: 10, ttl: 100 });
+  const first = await shortLived.get('k');
+  await sleep(150);
+  const second = await shortLived.get('k');
+  console.log(`TTL 100ms 过期后重新加载: ${first.at !== second.at}`);
 }
 
 main().catch(console.error);

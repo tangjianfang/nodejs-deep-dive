@@ -11,6 +11,7 @@
 
 const { Transform, Readable } = require('stream');
 const { pipeline } = require('stream/promises');
+const { StringDecoder } = require('string_decoder');
 
 // ─────────────────────────────────────────────
 // 1. LineTransform: Buffer → 逐行字符串
@@ -19,10 +20,12 @@ class LineTransform extends Transform {
   constructor(options) {
     super({ ...options, objectMode: true });
     this._buffer = '';
+    // StringDecoder：缓冲被 chunk 边界截断的多字节字符（字符串 chunk 会原样通过）
+    this._decoder = new StringDecoder('utf8');
   }
 
   _transform(chunk, encoding, callback) {
-    this._buffer += chunk.toString();
+    this._buffer += this._decoder.write(chunk);
     const lines = this._buffer.split('\n');
     // 最后一个可能是不完整的行，留到下次
     this._buffer = lines.pop();
@@ -34,6 +37,7 @@ class LineTransform extends Transform {
   }
 
   _flush(callback) {
+    this._buffer += this._decoder.end();
     if (this._buffer.trim()) this.push(this._buffer.trim());
     callback();
   }

@@ -200,16 +200,16 @@ Event Loop 负责：I/O 完成后，把回调排进队列并按顺序执行。
 
 ### 微任务在哪？
 
-微任务**不属于六阶段**，在**每个阶段切换之间**执行：
+微任务**不属于六阶段**，在**每个回调执行完之后**就清空（Node.js 11+）：
 
 ```text
-当前阶段回调执行完
+当前回调（timer / immediate / I/O）执行完
   → process.nextTick（全部清空）
   → Promise.then（全部清空）
-  → 进入下一阶段
+  → 下一个回调 / 下一阶段
 ```
 
-**nextTick 优先级 > Promise**
+**nextTick 优先级 > Promise**（CJS 中；ESM 里反过来：Promise 先于 nextTick）
 
 ---
 
@@ -315,6 +315,7 @@ console.log(a === b);       // true
 | Tree Shaking | 难 | 天然支持 |
 
 > 新项目优先 ESM，老项目 CJS 不必强改。
+> 互操作：v22.12+ 的 CJS 可直接 `require()` ESM（含顶层 await 的除外，改用 `import()`）。
 
 ---
 

@@ -74,7 +74,7 @@ Transform = 净水器（输入脏水，输出净水）
 class GbkToUtf8Transform extends Transform {
   _transform(chunk, encoding, callback) {
     // chunk: GBK Buffer → 推出: UTF-8 Buffer
-    this.push(gbkDecoder.decode(chunk));
+    this.push(gbkDecoder.decode(chunk, { stream: true })); // stream: true，避免多字节字符被 chunk 边界截断
     callback();
   }
 }

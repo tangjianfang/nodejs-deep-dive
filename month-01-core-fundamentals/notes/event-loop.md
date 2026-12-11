@@ -112,25 +112,25 @@ libuv 内部使用，开发者无需关心。
 
 ## 4. 微任务：nextTick 与 Promise
 
-微任务**不属于六阶段中的任何一个**，而是在**每个阶段切换之间**执行。
+微任务**不属于六阶段中的任何一个**，而是在**每个回调执行完之后**立即清空（Node.js 11 起；更早的版本是每个阶段结束后才清空）。
 
 执行优先级：
 
 ```text
-当前阶段的回调全部执行完
+当前回调（timer / immediate / I/O 回调……）执行完
   ↓
 process.nextTick 队列（全部清空）
   ↓
 Promise 微任务队列（全部清空）
   ↓
-进入下一阶段
+继续执行下一个回调；本阶段没有回调了，再进入下一阶段
 ```
 
 ### nextTick vs Promise
 
 | 特性 | process.nextTick | Promise.then |
 |------|-----------------|--------------|
-| 执行时机 | 当前阶段结束后、微任务之前 | nextTick 之后 |
+| 执行时机 | 当前回调结束后、Promise 微任务之前 | nextTick 队列清空之后 |
 | 优先级 | 更高 | 略低 |
 | 递归风险 | 高（可能饿死 I/O） | 低 |
 
@@ -140,6 +140,8 @@ process.nextTick(() => console.log('nextTick'));
 Promise.resolve().then(() => console.log('promise'));
 // 输出：nextTick → promise
 ```
+
+> ⚠️ 上面是 CommonJS 的结果。**ESM（`.mjs` / `"type": "module"`）里顺序相反：`promise → nextTick`**——入口模块本身就是在微任务里求值的，同一轮里 Promise 微任务队列会先于 nextTick 队列被处理（Node.js 24 实测）。
 
 ### ⚠️ nextTick 递归陷阱
 
@@ -210,6 +212,20 @@ setTimeout(() => console.log('timeout'), 0);
 
 nextTick 队列会**完全清空**后才进入下一阶段，所以嵌套的 nextTick 也会在 timer 之前执行。
 
+### 题目 4：微任务插在两个 timer 之间（Node.js 11+）
+
+```js
+setTimeout(() => {
+  console.log('timer1');
+  Promise.resolve().then(() => console.log('promise'));
+}, 0);
+setTimeout(() => console.log('timer2'), 0);
+```
+
+**答案：`timer1 → promise → timer2`**
+
+两个 timer 回调属于同一个 timers 阶段，但微任务在**每个回调之后**就会清空，所以 `promise` 先于 `timer2`。（Node.js 10 及更早版本是 `timer1 → timer2 → promise`。）
+
 ---
 
 ## 6. 工程启示
@@ -256,6 +272,7 @@ function processChunk(data, index, callback) {
 - [ ] 能区分 setTimeout vs setImmediate 在不同上下文中的顺序？
 - [ ] 知道 nextTick 和 Promise 的优先级关系？
 - [ ] 知道 nextTick 递归的风险？
+- [ ] 知道微任务在每个 timer / immediate 回调之后就会清空（Node.js 11+），以及 ESM 里 Promise 先于 nextTick？
 - [ ] 能解释"在 I/O 回调中 setImmediate 一定先于 setTimeout"？
 - [ ] 知道如何拆分 CPU 密集任务避免阻塞 Event Loop？
 

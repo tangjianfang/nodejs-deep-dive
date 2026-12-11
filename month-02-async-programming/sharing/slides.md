@@ -231,6 +231,20 @@ function createLimit(maxConcurrent) {
 
 🗣️ **画图解释**：任务队列 + active 计数器的工作原理
 
+### 生产里别自己造：`p-map` / `p-queue`
+
+| 需求 | 工具 | 一句话 |
+|------|------|--------|
+| 对一批数据做异步 map，限制并发 | `p-map` | 有界并发 map，结果保持输入顺序；有任务完成就立刻补位（对比「分块再 `Promise.all`」要等整批最慢的任务） |
+| 任务动态加入、要优先级 / 暂停 / 限速 / 超时 / 取消 | `p-queue` | 队列 + 并发上限；优先级只影响排队中的任务，不抢占已在运行的 |
+
+三个坑：
+- **纯 ESM**：CommonJS 里用动态 `import()`
+- **`queue.add()` 返回的 Promise 必须 `catch`**，否则未处理的 rejection 会让进程退出（实测 exit code 1）
+- **优先级不抢占**
+
+🗣️ **现场演示**：`demo-concurrent-limiter.js` 后半段（零依赖的迷你 pMap / 优先级队列，带断言）
+
 ---
 
 ## 总结与 Q&A（7min）
@@ -260,7 +274,7 @@ function createLimit(maxConcurrent) {
 同步代码：1, 5
 nextTick 队列（特殊微任务，每轮最优先）：4
 Promise 微任务（标准微任务队列）：3
-setTimeout 宏任务（check 阶段之后，或下一个 timers 轮次）：2
+setTimeout 回调（进入 timers 阶段后才执行，晚于所有同步代码和微任务）：2
 ```
 
 🗣️ **说明 process.nextTick 在 Node.js 里为什么比 Promise 优先**：

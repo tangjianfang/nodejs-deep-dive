@@ -14,7 +14,7 @@ const { Readable, Writable } = require('stream');
 // ─────────────────────────────────────────────
 function demoWithoutBackpressure() {
   return new Promise((resolve) => {
-    console.log('\n[场景 1] 忽略背压（前 500 次写入）\n');
+    console.log('\n[场景 1] 忽略背压（共 100 次写入）\n');
 
     const fastProducer = new Readable({
       read() {},
@@ -22,7 +22,7 @@ function demoWithoutBackpressure() {
 
     const slowConsumer = new Writable({
       write(chunk, encoding, callback) {
-        // 模拟慢消费：500ms 处理一个 chunk
+        // 模拟慢消费：50ms 处理一个 chunk
         setTimeout(callback, 50);
       },
     });
@@ -35,6 +35,7 @@ function demoWithoutBackpressure() {
       if (writeCount >= 100) {
         clearInterval(interval);
         fastProducer.push(null);
+        slowConsumer.end(); // 必须 end()，否则 'finish' 永远不触发，后面的场景 2/3 不会运行
         return;
       }
 

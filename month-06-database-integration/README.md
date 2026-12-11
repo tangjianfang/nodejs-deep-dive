@@ -4,6 +4,8 @@
 
 掌握 Node.js 与主流数据库的集成模式，理解 N+1 问题、连接池、分布式锁等关键概念。
 
+> 版本基线（2026-12）：Prisma 7.x（稳定；8.0 仍为 RC）· BullMQ 6.x · ioredis 6.x · `mongodb` driver 7.x / Mongoose 9.x
+
 ---
 
 ## 进度追踪

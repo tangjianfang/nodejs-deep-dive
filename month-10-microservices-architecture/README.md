@@ -27,8 +27,8 @@ Circuit Breaker 状态机:
   CLOSED → (失败率超阈值) → OPEN → (超时后) → HALF_OPEN → (成功) → CLOSED
 
 Saga 模式（编排式）:
-  OrderService → PaymentService → InventoryService
-  ← CancelInventory ← CancelPayment ← (失败时补偿)
+  OrderService → InventoryService → PaymentService → 确认订单
+  ← CancelOrder ← ReleaseInventory ← RefundPayment ← (任一步失败，逆序补偿)
 ```
 
 ## 参考资料
@@ -36,4 +36,4 @@ Saga 模式（编排式）:
 - [gRPC Node.js](https://grpc.io/docs/languages/node/)
 - [BullMQ](https://docs.bullmq.io/)
 - [Martin Fowler: Circuit Breaker](https://martinfowler.com/bliki/CircuitBreaker.html)
-- [Microservices Patterns (Book)](https://microservices.io/patterns/)
+- [microservices.io 模式目录（Chris Richardson）](https://microservices.io/patterns/)

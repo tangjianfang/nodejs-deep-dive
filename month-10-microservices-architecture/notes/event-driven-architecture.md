@@ -59,6 +59,8 @@
 ```javascript
 const { EventEmitter } = require('events');
 
+// 提示：async 监听器抛错会变成 unhandledRejection（Node ≥ 15 默认直接终止进程）；
+// 可用 super({ captureRejections: true }) 并监听 'error' 事件统一处理
 class EventBus extends EventEmitter {
   constructor() {
     super();
@@ -103,7 +105,7 @@ const unsubscribe = bus.subscribe('ORDER_CREATED', async (event) => {
   await inventoryService.reserveStock(event.payload.items);
 });
 
-await bus.publish('ORDER_CREATED', { orderId: '123', items: [...] });
+await bus.publish('ORDER_CREATED', { orderId: '123', items: [...] }); // 需在 async 函数或 ESM 顶层执行
 ```
 
 ---
@@ -125,6 +127,9 @@ class IdempotentConsumer {
   }
 }
 
+// ⚠️ 先标记、再处理 = at-most-once：processOrder 失败后，这条事件再也不会被处理。
+// 想要 at-least-once + 幂等：处理成功后再标记，或失败时删除该 key；
+// 并发重复投递用「处理中」状态或数据库唯一约束兜底
 // 消费者中使用
 async function handleOrderCreated(event) {
   if (await idempotentConsumer.isProcessed(event.id)) {

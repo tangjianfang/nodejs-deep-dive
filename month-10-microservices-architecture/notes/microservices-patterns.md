@@ -80,6 +80,8 @@ Saga: 将长事务拆分为一系列本地事务 + 补偿事务
   - 自动恢复
 ```
 
+> 生产环境可直接用成熟库：`opossum`（Node.js）、`cockatiel`（TypeScript，含重试 / 超时 / 隔离）。原理见 `demo-circuit-breaker.js`。
+
 ---
 
 ## 5. 服务发现
@@ -105,12 +107,14 @@ class ServiceRegistry {
 
   _roundRobinIndex(name, total) {
     const counters = this._counters || (this._counters = new Map());
-    const next = ((counters.get(name) || 0) + 1) % total;
-    counters.set(name, next);
-    return next;
+    const current = counters.get(name) || 0;
+    counters.set(name, current + 1);
+    return current % total;   // 从第 0 个实例开始轮询
   }
 }
 ```
+
+> K8s 里不需要自建注册表：Service + CoreDNS 本身就是服务发现（如 `http://user-svc.default.svc.cluster.local`）。
 
 ---
 

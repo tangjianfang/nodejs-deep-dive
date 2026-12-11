@@ -41,7 +41,7 @@ const worker = new Worker('./processor.js', { workerData: input });
 worker.once('message', result => console.log(result));
 
 // Worker Pool（推荐，避免频繁创建）
-const pool = new WorkerPool(os.cpus().length);
+const pool = new WorkerPool(os.availableParallelism());
 const result = await pool.run(heavyData);
 
 // 共享内存（SharedArrayBuffer）

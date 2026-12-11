@@ -10,7 +10,7 @@
 | 速度 | 较慢 | 快 2-7x |
 | 类型安全 | 手动（OpenAPI）| 自动（.proto 文件）|
 | 流式传输 | 困难 | 原生支持 |
-| 浏览器支持 | ✅ | 需要 grpc-web |
+| 浏览器支持 | ✅ | 需要 grpc-web（或 Connect 协议）|
 | 适用场景 | 公开 API | 服务间通信 |
 
 ---
@@ -80,16 +80,17 @@ server.addService(proto.UserService.service, {
   },
 });
 
-server.bindAsync('0.0.0.0:50051', grpc.ServerCredentials.createInsecure(), () => {
-  server.start();
+server.bindAsync('0.0.0.0:50051', grpc.ServerCredentials.createInsecure(), (err) => {
+  if (err) throw err;
+  // grpc-js ≥ 1.10 起 bindAsync 成功即开始服务，server.start() 已弃用（调用会打印弃用警告）
 });
 
 // ─── 客户端 ──────────────────────────────
 const client = new proto.UserService('localhost:50051', grpc.credentials.createInsecure());
 
-// 一元 RPC
-client.getUser({ id: 1 }, (err, user) => {
-  if (err) return console.error(err);
+// 一元 RPC（始终设置 deadline，否则对端卡住时调用会一直挂着）
+client.getUser({ id: 1 }, { deadline: Date.now() + 3000 }, (err, user) => {
+  if (err) return console.error(err); // 超时：err.code === grpc.status.DEADLINE_EXCEEDED
   console.log(user);
 });
 
@@ -99,19 +100,21 @@ stream.on('data', (user) => console.log(user));
 stream.on('end', () => console.log('Stream ended'));
 ```
 
+> 版本提示（2026-12 核对 npm）：`@grpc/grpc-js` 1.14.x、`@grpc/proto-loader` 0.8.x。TypeScript 项目可考虑 `ts-proto` 或 `@bufbuild/protobuf`（Protobuf-ES）+ `@connectrpc/connect` 生成类型安全的代码；Connect 协议可直接被浏览器调用。
+
 ---
 
 ## 4. Protobuf 序列化原理
 
 ```
-JSON: { "id": 1, "name": "Alice", "email": "alice@example.com" }
-       → 48 字节
+JSON: {"id":1,"name":"Alice","email":"alice@example.com"}
+       → 51 字节（JSON.stringify 的紧凑格式）
 
 Protobuf wire format:
   Field 1 (id=1):    0x08 0x01
   Field 2 (name):    0x12 0x05 Alice
   Field 3 (email):   0x1A 0x11 alice@example.com
-  → 约 26 字节（约小 46%）
+  → 28 字节（2 + 7 + 19，约小 45%）
 
 类型编码 (wire type):
   0 = Varint (int32, int64, bool, enum)

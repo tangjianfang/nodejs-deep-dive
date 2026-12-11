@@ -40,6 +40,12 @@ class MyPromise {
   #resolve(value) {
     if (this.#state !== STATE.PENDING) return;
 
+    // 规范 2.3.1：不能用自己 resolve 自己，否则会形成循环链 → 以 TypeError reject
+    if (value === this) {
+      this.#reject(new TypeError('Chaining cycle detected for promise'));
+      return;
+    }
+
     // 如果 resolve 的值是一个 thenable，需要等它完成
     if (value != null && (typeof value === 'object' || typeof value === 'function')) {
       let then;

@@ -254,14 +254,16 @@ console.log(ws.bufferedAmount);
 
 ## 7. Node.js `ws` 库
 
+> 💡 Node.js v22+ 内置了全局 `WebSocket` **客户端**（v22.0.0 起默认启用，v22.4.0 起不再标记实验性，API 与浏览器一致）；只做客户端时无需安装 `ws`。服务端仍需要 `ws` 等库。
+
 ```javascript
 // npm install ws
-const WebSocket = require('ws');
+const { WebSocket, WebSocketServer } = require('ws');
 
 // === 服务端 ===
-const wss = new WebSocket.Server({
+const wss = new WebSocketServer({
   port: 8080,
-  // 自定义验证
+  // 自定义验证（ws 官方不推荐 verifyClient，推荐在 'upgrade' 事件中鉴权，见第 10 节）
   verifyClient: (info, cb) => {
     const origin = info.origin;
     const allowed = ['http://localhost:3000', 'https://myapp.com'];
@@ -320,14 +322,14 @@ client.on('message', data => console.log('Received:', data.toString()));
 
 ```typescript
 // npm install @nestjs/websockets @nestjs/platform-ws ws
+// main.ts 需切换到 ws 适配器：app.useWebSocketAdapter(new WsAdapter(app));  // import { WsAdapter } from '@nestjs/platform-ws'
 
 import { WebSocketGateway, WebSocketServer, SubscribeMessage, 
          OnGatewayConnection, OnGatewayDisconnect } from '@nestjs/websockets';
 import { Server, WebSocket } from 'ws';
 
 @WebSocketGateway(8080, { 
-  path: '/ws',
-  cors: { origin: 'http://localhost:4200' }
+  path: '/ws',  // cors 选项仅 socket.io 适配器支持；ws 适配器需自行在握手阶段校验 Origin
 })
 export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer() server: Server;
@@ -358,12 +360,14 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 |------|-----------|-------------------|--------|
 | 通信方向 | 全双工 | 单向（服务端→客户端）| 模拟双向 |
 | 协议 | WS/WSS | HTTP | HTTP |
-| 浏览器支持 | IE10+ | IE❌, 其他✅ | 全部 |
+| 浏览器支持 | 所有现代浏览器 | 所有现代浏览器（IE 已退役，且从未支持）| 全部 |
 | 自动重连 | ❌（需自实现）| ✅（内置）| ❌ |
 | 事件类型 | 无（需自定义）| ✅（内置 event 字段）| ❌ |
 | 负载均衡 | 难（需粘性会话/Redis PubSub）| 容易 | 容易 |
 | 服务器内存 | 每连接持久 | 每连接持久 | 请求期间 |
 | 适用场景 | 聊天、游戏、协同 | 通知、日志流、SSE AI | 兼容性降级 |
+
+> SSE 的完整协议规则、重连语义、Node 实现与生产要点（含「HTTPS 命令 + SSE 事件回推」模式）见 [`sse.md`](./sse.md)。注意上表 SSE「负载均衡：容易」的前提是事件能放进共享存储，见 `sse.md` 第 8 节。
 
 ---
 
@@ -372,7 +376,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 ### Origin 检查（防止 CSRF）
 ```javascript
 // 握手时验证 Origin（仅浏览器客户端有此限制）
-const wss = new WebSocket.Server({
+const wss = new WebSocketServer({
   port: 8080,
   verifyClient: ({ origin }) => {
     const allowed = new Set(['https://myapp.com', 'http://localhost:3000']);
@@ -387,6 +391,18 @@ const wss = new WebSocket.Server({
 
 > ⚠️ 非浏览器客户端（curl、Node.js ws）可以伪造 Origin，因此还需要认证！
 
+> 💡 `ws` 文档不推荐 `verifyClient`，更推荐 `noServer: true` + HTTP server 的 `'upgrade'` 事件，校验通过后再 `handleUpgrade`：
+```javascript
+const wss = new WebSocketServer({ noServer: true });
+server.on('upgrade', (req, socket, head) => {
+  if (!isAllowed(req)) {                       // 校验 Origin / Cookie / token
+    socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+    return socket.destroy();
+  }
+  wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+});
+```
+
 ### 认证方式
 ```javascript
 // 方式1: URL 参数（不推荐，会记录在日志）
@@ -396,7 +412,7 @@ const wss = new WebSocket.Server({
 // 浏览器自动发送 Cookie（需 same-site 配置）
 
 // 方式3: 连接后第一条消息发 token（推荐）
-ws.on('connection', (socket) => {
+wss.on('connection', (socket) => {
   let authenticated = false;
   const timeout = setTimeout(() => socket.close(1008, 'Auth timeout'), 5000);
   

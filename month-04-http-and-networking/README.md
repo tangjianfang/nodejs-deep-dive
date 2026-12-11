@@ -1,7 +1,7 @@
 # Month 04 — HTTP & Networking
 
 > **学习周期**：第 13 ~ 16 周  
-> **核心主题**：HTTP/1.1 vs HTTP/2、TCP 协议栈、WebSocket、TLS/HTTPS、Node.js net 模块  
+> **核心主题**：HTTP/1.1 vs HTTP/2、TCP 协议栈、WebSocket、SSE（HTTPS 命令 + 事件回推）、TLS/HTTPS、Node.js net 模块  
 > **技术栈**：Node.js `http`/`http2`/`net`/`tls` 内置模块
 
 ---
@@ -29,9 +29,11 @@ month-04-http-and-networking/
 │   ├── http-internals.md         # HTTP/1.1 深度解析
 │   ├── http2-and-tls.md          # HTTP/2 + HTTPS 原理
 │   ├── websocket.md              # WebSocket 协议
+│   ├── sse.md                    # SSE：HTTPS 命令 + 事件回推
 │   └── scripts/
 │       ├── demo-mini-http-server.js
 │       ├── demo-websocket.js
+│       ├── demo-sse.js
 │       └── demo-http2.js
 └── sharing/
     └── slides.md
@@ -41,8 +43,10 @@ month-04-http-and-networking/
 
 ## 学习资源
 
-- [HTTP/1.1 RFC 7230-7235](https://tools.ietf.org/html/rfc7230)
-- [HTTP/2 RFC 7540](https://tools.ietf.org/html/rfc7540)
+- [HTTP 语义 RFC 9110](https://www.rfc-editor.org/rfc/rfc9110) / [HTTP/1.1 报文 RFC 9112](https://www.rfc-editor.org/rfc/rfc9112)（取代 RFC 7230-7235）
+- [HTTP/2 RFC 9113](https://www.rfc-editor.org/rfc/rfc9113)（取代 RFC 7540）
+- [HTTP/3 RFC 9114](https://www.rfc-editor.org/rfc/rfc9114)
 - [WebSocket RFC 6455](https://tools.ietf.org/html/rfc6455)
+- [WHATWG HTML：Server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html) / [MDN：Using server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events)
 - [Node.js http 模块文档](https://nodejs.org/api/http.html)
 - [High Performance Browser Networking (Grigorik)](https://hpbn.co/)

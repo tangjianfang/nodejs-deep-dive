@@ -1,5 +1,7 @@
 # NestJS 依赖注入与 IoC 容器深度解析
 
+> 📌 版本说明（2026-12）：NestJS 当前主版本为 12（2026-08 发布，npm latest 12.6.x），要求 Node ≥ 20.19 或 ≥ 22.12；核心包已改为 ESM（CJS 应用通过 `require(esm)` 仍可运行）。本文讨论的 Module / Provider / Scope 概念在 12 中仍然适用，升级细节见官方迁移指南（`nest upgrade`）。
+
 ## 1. 控制反转 (IoC) 原理
 
 **传统方式（手动管理依赖）:**
@@ -130,7 +132,7 @@ const paramTypes = Reflect.getMetadata('design:paramtypes', UserService);
     },
     {
       provide: APP_GUARD,  // NestJS 内置 token
-      useValue: new ThrottlerGuard(),
+      useClass: ThrottlerGuard, // 守卫自身有依赖需要注入，用 useClass 而不是 new（useValue 拿不到注入）
     }
   ]
 })

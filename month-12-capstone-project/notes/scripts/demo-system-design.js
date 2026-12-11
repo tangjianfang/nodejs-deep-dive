@@ -100,6 +100,8 @@ class RedisSimulator {
 
 // ─── 方案 A: Fan-out on Write（写扩散）────────────────────────────────────────
 
+const CELEBRITY_THRESHOLD = 1_000_000; // 粉丝数超过它的用户走「读时合并」
+
 class FanOutOnWriteTimeline {
   constructor(db, redis) {
     this.db = db;
@@ -108,14 +110,15 @@ class FanOutOnWriteTimeline {
 
   postTweet(userId, content) {
     const tweet = this.db.createTweet(userId, content);
-    const followers = this.db.getFollowers(userId); // 1 次 DB 查询
 
     const user = this.db.users.get(userId);
-    // 大 V 跳过写扩散（超过 10 万粉丝）
-    if (user.followerCount > 100_000) {
+    // 大 V 跳过写扩散（超过 100 万粉丝，与 system-design.md 一致；阈值需按实际调优）
+    if (user.followerCount > CELEBRITY_THRESHOLD) {
       console.log(`   跳过写扩散（大 V）: ${user.name} 有 ${user.followerCount.toLocaleString()} 粉丝`);
       return tweet;
     }
+
+    const followers = this.db.getFollowers(userId); // 1 次 DB 查询
 
     // 写入每个粉丝的时间线缓存
     for (const followerId of followers) {
@@ -137,8 +140,15 @@ class FanOutOnWriteTimeline {
       return allTweets.sort((a, b) => b.id - a.id).slice(0, limit);
     }
 
-    // Cache hit: O(1) 读取，不需要额外 DB 查询
-    return tweetIds.map(id => this.db.tweets.get(id)).filter(Boolean);
+    // Cache hit: 普通用户的推文从 Redis O(1) 读取
+    const cached = tweetIds.map(id => this.db.tweets.get(id)).filter(Boolean);
+
+    // 混合策略的另一半：大 V 没有写扩散，读时单独拉取他们的最新推文再合并
+    // （只多查「关注的大 V」，而不是全部关注者；真实系统会把关注的大 V 列表也缓存起来）
+    const celebrityTweets = this.db.getFollowees(userId)
+      .filter(fId => this.db.users.get(fId).followerCount > CELEBRITY_THRESHOLD)
+      .flatMap(fId => this.db.getLatestTweets(fId, limit));
+    return [...cached, ...celebrityTweets].sort((a, b) => b.id - a.id).slice(0, limit);
   }
 }
 

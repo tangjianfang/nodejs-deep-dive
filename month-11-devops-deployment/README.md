@@ -24,8 +24,8 @@
 
 ```
 Docker 多阶段构建:
-  FROM node:20 AS builder → npm ci --include=dev → npm run build
-  FROM node:20-alpine AS runner → COPY --from=builder /dist → CMD
+  FROM node:24 AS builder → npm ci --include=dev → npm run build
+  FROM node:24-alpine AS runner → COPY --from=builder /dist → CMD   （v24 LTS；最新 Active LTS 为 v26，可换 node:26-alpine）
 
 优雅关机流程:
   SIGTERM → 停止接受新连接 → 等待进行中请求完成 → 关闭 DB 连接 → exit(0)

@@ -165,7 +165,7 @@ a 结束
 
 ## 5. ES Modules（ESM）核心机制
 
-Node.js 从 v12 开始支持 ESM（`import`/`export`），v16+ 稳定。
+Node.js 从 v12 开始支持 ESM（`import`/`export`）：v12.17 / v13.2 起无需 flag，v15.3（及 v14.17、v12.22）起标记为稳定。
 
 ### 5.1 基本语法
 
@@ -179,10 +179,17 @@ export default function multiply(a, b) { return a * b; }
 import multiply, { PI, add } from './math.mjs';
 ```
 
+JSON 也能按模块导入，但必须显式声明 `type: 'json'`（v22.12 起不再是实验特性）：
+
+```js
+import pkg from './package.json' with { type: 'json' };
+```
+
 ### 5.2 启用方式
 
 1. 文件扩展名 `.mjs`
 2. 或 `package.json` 中设置 `"type": "module"`
+3. 都没有标记时，Node.js 会检测源码：`.js` 文件含 `import`/`export`（或顶层 await）且没有 `type` 字段，就按 ESM 运行（语法检测，见官方文档 *Determining module system*；Node.js 24 实测可用）。这只是兜底，**新项目仍建议显式声明**
 
 ### 5.3 ESM 的三阶段加载
 
@@ -193,6 +200,15 @@ import multiply, { PI, add } from './math.mjs';
 ```
 
 关键区别：ESM 的 `import` 是**静态声明**（编译时确定），不是运行时函数调用。
+
+### 5.4 ESM 里没有 `__dirname` / `require`
+
+```js
+import { createRequire } from 'node:module';
+
+console.log(import.meta.dirname, import.meta.filename); // 代替 __dirname / __filename（v24.0.0 / v22.16.0 起稳定）
+const require = createRequire(import.meta.url);          // 需要时手动造一个 require
+```
 
 ---
 
@@ -205,6 +221,7 @@ import multiply, { PI, add } from './math.mjs';
 | 导出值 | 值的拷贝 | 值的活绑定（live binding） |
 | 顶层 await | 不支持 | 支持 |
 | this | `module.exports` | `undefined` |
+| `__dirname` / `require` | 内置可用 | 不可用（用 `import.meta.dirname` / `createRequire()`） |
 | 循环依赖 | 返回部分导出对象 | 引用绑定（可能 TDZ 错误） |
 | Tree Shaking | 难以实现 | 天然支持 |
 
@@ -242,7 +259,7 @@ console.log(count);        // 1（绑定是活的）
 - **已有 CJS 项目不必强改**：Node.js 长期支持 CJS
 - **避免循环依赖**：无论 CJS 还是 ESM 都会造成难以调试的问题
 - **理解缓存**：`require` 只执行一次，想重新加载需手动清 `require.cache`
-- **CJS 中用 ESM 模块**：用 `await import(...)` 动态导入
+- **CJS 中用 ESM 模块**：v22.12+ 可以直接 `require('./x.mjs')`（返回模块命名空间对象，默认导出在 `.default`）；若该 ESM 依赖图里含顶层 await，会抛 `ERR_REQUIRE_ASYNC_MODULE`，此时改用 `await import(...)` 动态导入
 
 ---
 
@@ -255,5 +272,6 @@ console.log(count);        // 1（绑定是活的）
 - [ ] 能解释循环依赖时发生了什么？
 - [ ] 知道 CJS 和 ESM 在导出值上的核心区别（拷贝 vs 绑定）？
 - [ ] 知道如何在项目中启用 ESM？
+- [ ] 知道 CJS 如何加载 ESM（`require(esm)` 与 `import()` 的取舍）？
 
 ---

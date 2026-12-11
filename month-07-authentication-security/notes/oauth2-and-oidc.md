@@ -12,8 +12,12 @@
 四种授权类型（Grant Types）:
   1. Authorization Code + PKCE  ← Web/移动端推荐
   2. Client Credentials         ← 服务间通信
-  3. ~~Implicit~~               ← 已废弃（不安全）
-  4. ~~Resource Owner Password~~← 不推荐
+  3. ~~Implicit~~               ← 不应使用（RFC 9700: SHOULD NOT；OAuth 2.1 草案已移除）
+  4. ~~Resource Owner Password~~← 不得使用（RFC 9700: MUST NOT；OAuth 2.1 草案已移除）
+  （另有 Device Authorization Grant，RFC 8628，用于电视 / CLI 等无浏览器设备）
+
+现行规范: OAuth 2.0 安全最佳实践 RFC 9700（2025-01，BCP 240）。要点: 所有客户端都用 PKCE（S256）、
+         redirect_uri 精确字符串匹配、公共客户端的 Refresh Token 必须轮转或绑定发送者（如 DPoP，RFC 9449）。
 ```
 
 ---
@@ -32,6 +36,7 @@
     │    ?client_id=xxx      │                        │
     │    &redirect_uri=xxx   │                        │
     │    &code_challenge=xxx │                        │
+    │    &code_challenge_method=S256                  │
     │    &state=random_nonce │                        │
     │                                                 │
     │──── 用户登录并授权 ────────────────────────────→│
@@ -105,8 +110,8 @@ const { access_token, expires_in } = await response.json();
 
 | 问题 | 原因 | 防御 |
 |------|------|------|
-| CSRF | 没有 state 参数 | 使用随机 state，回调时验证 |
-| 开放重定向 | redirect_uri 未严格校验 | 白名单精确匹配 |
+| CSRF | 没有 state 参数 | 使用随机 state，回调时验证（授权服务器支持 PKCE 时，PKCE 本身也能防 CSRF，RFC 9700 §4.7）|
+| 开放重定向 | redirect_uri 未严格校验 | 白名单精确匹配（RFC 9700 §4.1）|
 | token 泄露 | URL 中的 token 被记录 | 使用 Authorization Code，不用 Implicit |
 | 授权码重用 | Code 可以多次使用 | Code 一次性（AS 负责） |
 
@@ -116,5 +121,5 @@ const { access_token, expires_in } = await response.json();
 
 - [ ] 手动实现 PKCE：生成 code_verifier，计算 code_challenge
 - [ ] 用 Google OAuth2 实现第三方登录（Authorization Code + PKCE）
-- [ ] 解析 ID Token（验证签名、iss、aud、exp）
+- [ ] 解析 ID Token（验证签名、iss、aud、exp，以及授权请求里带的 nonce）
 - [ ] 实现 Client Credentials flow（服务间 M2M 认证）

@@ -32,6 +32,11 @@ const authCodes = new Map();    // code → { clientId, userId, challenge, expir
 const accessTokens = new Map(); // token → { userId, scope, expiresAt }
 const stateStore = new Map();   // state → { verifier, createdAt }
 
+// 已注册的客户端及其允许的 redirect_uri（必须精确匹配，RFC 9700 §4.1：防开放重定向 / 授权码泄露）
+const REGISTERED_CLIENTS = {
+  'myapp-client': ['http://localhost:3002/callback'],
+};
+
 // ─── 模拟认证服务器（AS）端口 3001 ─────────────────────────────────────────────
 
 const authServer = http.createServer((req, res) => {
@@ -51,6 +56,12 @@ const authServer = http.createServer((req, res) => {
     if (responseType !== 'code') {
       res.writeHead(400);
       return res.end(JSON.stringify({ error: 'unsupported_response_type' }));
+    }
+
+    // redirect_uri 不在白名单里时绝不能重定向过去
+    if (!REGISTERED_CLIENTS[clientId]?.includes(redirectUri)) {
+      res.writeHead(400);
+      return res.end(JSON.stringify({ error: 'invalid_request', hint: 'redirect_uri mismatch' }));
     }
 
     if (!challenge || method !== 'S256') {
@@ -85,16 +96,28 @@ const authServer = http.createServer((req, res) => {
       const code         = params.get('code');
       const verifier     = params.get('code_verifier');
       const redirectUri  = params.get('redirect_uri');
+      const clientId     = params.get('client_id');
 
       if (grantType !== 'authorization_code') {
         res.writeHead(400);
         return res.end(JSON.stringify({ error: 'unsupported_grant_type' }));
       }
 
+      if (!verifier) {
+        res.writeHead(400);
+        return res.end(JSON.stringify({ error: 'invalid_request', hint: 'code_verifier required' }));
+      }
+
       const stored = authCodes.get(code);
       if (!stored || Date.now() > stored.expiresAt) {
         res.writeHead(400);
         return res.end(JSON.stringify({ error: 'invalid_grant', hint: 'Code expired or not found' }));
+      }
+
+      // 授权码绑定了发起授权的 client_id 和 redirect_uri，换 token 时必须一致
+      if (stored.clientId !== clientId || stored.redirectUri !== redirectUri) {
+        res.writeHead(400);
+        return res.end(JSON.stringify({ error: 'invalid_grant', hint: 'client_id / redirect_uri mismatch' }));
       }
 
       // 验证 PKCE: SHA256(verifier) == challenge
@@ -267,6 +290,17 @@ async function runOAuth2PKCEFlow() {
   }, attackBody);
 
   console.log(`  结果: ${attackRes.statusCode} ${JSON.parse(attackRes.body).hint}`);
+
+  // 演示：未注册的 redirect_uri 被拒绝（防开放重定向 / 授权码被送到攻击者站点）
+  console.log('\n--- 攻击演示：未注册的 redirect_uri ---');
+  const evilUrl = new URL(authUrl);
+  evilUrl.searchParams.set('redirect_uri', 'http://evil.example/callback');
+  const evilRes = await makeRequest({
+    hostname: 'localhost', port: 3001,
+    path: evilUrl.pathname + '?' + evilUrl.searchParams.toString(),
+    method: 'GET',
+  });
+  console.log(`  结果: ${evilRes.statusCode} ${JSON.parse(evilRes.body).hint}`);
 }
 
 // ─── 启动并运行 ────────────────────────────────────────────────────────────────

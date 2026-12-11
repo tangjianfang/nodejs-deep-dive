@@ -123,7 +123,7 @@ ctx.cookies.set('token', val, { httpOnly: true }); // 设置 cookie
 ### 响应体的多种形式
 ```javascript
 ctx.body = 'Hi!';                    // string → text/plain
-ctx.body = '<h1>Hi!</h1>';           // Buffer → 需手动设 Content-Type
+ctx.body = '<h1>Hi!</h1>';           // string 以 '<' 开头 → text/html（Buffer 则为 application/octet-stream）
 ctx.body = { name: 'Alice' };        // Object → application/json（自动序列化）
 ctx.body = [1, 2, 3];                // Array → application/json
 ctx.body = fs.createReadStream(path); // Stream → 流式传输（自动 pipe）
@@ -227,15 +227,17 @@ router.get('/user/:id', async (ctx) => {
 
 | 维度 | Express | Koa |
 |------|---------|-----|
-| 版本 | v4（稳定）/ v5（beta）| v2 |
+| 版本 | v5（npm latest，当前 5.3.0）；4.x 仍有补丁发布 | v3（当前 3.3.0）|
 | 中间件模式 | 线形，直接调用 next() | 洋葱，await next() |
-| async 支持 | 需显式 try/catch + next(err) | 原生支持，自动错误传播 |
+| async 支持 | Express 5 起自动捕获 rejected Promise（4.x 需 try/catch + next(err)）| 原生支持，自动错误传播 |
 | 核心代码量 | ~2000 行 | ~550 行 |
 | 内置功能 | Router, 静态文件, Body Parser | 无（极简，靠中间件）|
 | ctx 对象 | 分离的 req, res | 合并的 ctx |
 | 路由 | express.Router 内置 | 需 @koa/router 包 |
-| 流行度 | npm weekly: ~30M | npm weekly: ~3M |
+| 流行度 | npm weekly: ~225M（2026-12）| npm weekly: ~10.6M（2026-12）|
 | 适用场景 | 快速原型、中小项目 | 追求优雅、async-first |
+
+> **Koa 3（2025-04 发布）要点**：Node ≥ 18；不再支持 generator 中间件（`koa-convert`）；`ctx.throw(status, error)` 随 `http-errors` v2 调整参数形式；`ctx.redirect('back')` 移除，改用 `ctx.back()`；query 改用 `URLSearchParams` 解析；新增 `asyncLocalStorage` 选项。
 
 ### 什么时候选 Koa？
 - 需要在请求前后都执行逻辑（如计时、事务管理）

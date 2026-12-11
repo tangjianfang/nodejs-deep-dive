@@ -149,7 +149,7 @@ function _asyncToGenerator(fn) {
 async function demo() {
   console.log('A');           // 同步
   await Promise.resolve();    // 暂停，后续进入微任务
-  console.log('C');           // 微任务（换行后第一个tick）
+  console.log('C');           // 微任务（await 之后的续体）
 }
 
 console.log('before');
@@ -175,7 +175,7 @@ async function test() {
 
 ## 5. 顶层 await（Top-level await）
 
-Node.js v20+ / ESM 模块支持顶层 await：
+ESM 模块支持顶层 await（Node.js v14.8+；CommonJS 不支持）：
 
 ```js
 // config.mjs（ESM 模块）
@@ -187,16 +187,14 @@ import config from './config.mjs'; // 会等待 config.mjs 完全加载（包括
 console.log(config);
 ```
 
-**注意**：顶层 await 会**阻塞模块的导入者**直到模块加载完成。
+**注意**：顶层 await 会**阻塞模块的导入者**直到模块加载完成；另外，CJS 里 `require()` 一个含顶层 await 的 ESM 会抛 `ERR_REQUIRE_ASYNC_MODULE`，只能改用 `import()`。
 
 ```js
 // 常见用法：数据库初始化
 // db.mjs
-import { createPool } from 'pg';
-export const pool = await new Promise((resolve) => {
-  const p = createPool({ connectionString: process.env.DATABASE_URL });
-  p.connect().then(() => resolve(p));
-});
+import pg from 'pg';
+export const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+await pool.query('SELECT 1'); // 启动时探活：失败则整个导入链失败，尽早暴露配置错误
 ```
 
 ---
@@ -253,6 +251,15 @@ async function example() {
   if (!a) return;
   return stepB(a);
 }
+```
+
+### 资源清理：`await using`（Node.js 24+）
+
+```js
+{
+  await using conn = await openConnection(); // 对象需实现 [Symbol.asyncDispose]()
+  await conn.query('...');
+} // ← 离开作用域（正常返回或抛错）时，自动 await conn[Symbol.asyncDispose]()
 ```
 
 ---

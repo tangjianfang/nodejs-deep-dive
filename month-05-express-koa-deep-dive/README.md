@@ -4,6 +4,8 @@
 
 理解现代 Node.js 框架的本质：**中间件模式**与**依赖注入**。
 
+> 版本基线（2026-12）：Express 5.x（npm `latest`）· Koa 3.x · NestJS 12.x（要求 Node ≥ 20.19 或 ≥ 22.12）
+
 ---
 
 ## 进度追踪
@@ -35,7 +37,7 @@ NestJS DI 容器:
 
 ## 参考资料
 
-- [Express 4.x API](https://expressjs.com/en/4x/api.html)
+- [Express 5.x API](https://expressjs.com/en/5x/api.html)（[4.x → 5 迁移指南](https://expressjs.com/en/guide/migrating-5.html)）
 - [Koa 源码](https://github.com/koajs/koa/blob/master/lib/application.js)
 - [NestJS 官方文档](https://docs.nestjs.com)
 - [koa-compose 源码](https://github.com/koajs/compose/blob/master/index.js)（仅 37 行！）

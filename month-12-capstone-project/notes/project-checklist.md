@@ -5,11 +5,11 @@
 
 ---
 
-## 模块 1 — V8 与运行time（Month 01）
+## 模块 1 — V8 与运行时（Month 01）
 
 - [ ] 避免在热路径中混用不同类型（破坏 Hidden Class 优化）
 - [ ] 性能敏感函数用 `console.time()` / `performance.mark()` 实测
-- [ ] 了解 `--max-old-space-size`，根据服务器内存配置（默认 1.5GB）
+- [ ] 了解 `--max-old-space-size`：默认堆上限随可用内存（容器内按 cgroup 限制）而定，不是固定 1.5GB；容器里要显式配置（约为内存 limit 的 75%），较新的 v22 / v24 patch 版本也可用 `--max-old-space-size-percentage`
 - [ ] 避免在循环中使用 `delete obj.prop`（触发 Deoptimization）
 - [ ] 使用 `node --prof` + `node --prof-process` 识别 CPU 热点
 
@@ -37,11 +37,11 @@
 
 ## 模块 4 — HTTP 与网络（Month 04）
 
-- [ ] HTTP 服务器配置合理的 `keepAliveTimeout`（默认 5s，建议 >= 65s 在负载均衡后）
+- [ ] HTTP 服务器配置合理的 `keepAliveTimeout`（默认 5s；放在负载均衡后要大于 LB 的空闲超时，如 ALB 60s → 设 65s；v22.19+ / v24.6+ 内部 socket 超时还会额外加 `keepAliveTimeoutBuffer`，默认 1s）
 - [ ] 设置 `headersTimeout` 防止慢速客户端攻击
 - [ ] HTTP/2 场景使用多路复用，减少连接数
 - [ ] 正确设置 `Content-Type`、`Content-Length` 响应头
-- [ ] 大请求体限制（如 express: `bodyParser.json({ limit: '1mb' })`）
+- [ ] 大请求体限制（如 express: `express.json({ limit: '1mb' })`，默认 100kb）
 
 ---
 
@@ -67,9 +67,9 @@
 
 ## 模块 7 — 认证与安全（Month 07）
 
-- [ ] JWT 使用 RS256（非对称），私钥不存在应用服务器
+- [ ] JWT 使用 RS256（非对称），私钥只存放在 Auth Service（或 KMS），其它服务只持有公钥
 - [ ] JWT `exp` 字段已设置（Access Token 15分钟，Refresh Token 7天）
-- [ ] 密码使用 `scrypt` / `bcrypt` 存储（禁止 MD5/SHA1 明文）
+- [ ] 密码使用 `argon2id` / `scrypt` / `bcrypt` 存储（禁止 MD5/SHA1 明文；Node v24.7+ 内置 `crypto.argon2()`）
 - [ ] OAuth2 使用 PKCE（Authorization Code Flow）
 - [ ] 所有 HTTP 端点强制 HTTPS（Ingress 层 TLS 终止）
 - [ ] SQL/NoSQL 查询使用参数化查询，防止注入
@@ -112,12 +112,12 @@
 
 - [ ] Docker 镜像使用非 root 用户运行
 - [ ] 镜像已通过 `trivy` 或 `docker scout` 扫描漏洞
-- [ ] K8s Deployment 配置了 liveness + readiness probe
+- [ ] K8s Deployment 配置了 liveness + readiness probe（启动慢的服务加 startupProbe）
 - [ ] 设置 CPU/Memory requests 和 limits
 - [ ] 实现 SIGTERM 优雅关闭（terminationGracePeriodSeconds ≥ 60）
-- [ ] `preStop` lifecycle hook sleep 几秒（等 kube-proxy 更新）
+- [ ] `preStop` lifecycle hook sleep 几秒（等 EndpointSlice / kube-proxy / Ingress 更新；K8s 1.34+ 可用原生 `sleep` 动作）
 - [ ] HPA 配置防止流量突增时服务不可用
-- [ ] 至少 2 副本（或配置 PodDisruptionBudget）
+- [ ] 至少 2 副本，并配置 PodDisruptionBudget（防止节点维护时副本被同时驱逐）
 - [ ] Secrets 通过 K8s Secret 注入，不存在镜像或 ConfigMap
 
 ---

@@ -29,14 +29,18 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
+  IMAGE_NAME: ${{ github.repository }}   # GHCR 要求镜像名全小写；仓库名含大写时用 docker/metadata-action 生成 tag
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24, 26]   # v20 已 EOL；24 为基线，26 为当前 Active LTS
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_PASSWORD: test
           POSTGRES_DB: testdb
@@ -44,18 +48,23 @@ jobs:
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: ${{ matrix.node-version }}
           cache: 'npm'
       - run: npm ci
       - run: npm run lint
       - run: npm test -- --coverage
         env:
           DATABASE_URL: postgresql://postgres:test@localhost:5432/testdb
-      - uses: codecov/codecov-action@v3
+      - uses: codecov/codecov-action@v7   # 覆盖率只上传一次
+        if: matrix.node-version == 24
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
 
   build-and-push:
     needs: test
@@ -65,15 +74,15 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build and push
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           push: true
           tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
@@ -85,15 +94,20 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Deploy to K8s
         env:
-          KUBECONFIG: ${{ secrets.KUBECONFIG }}
+          KUBECONFIG_DATA: ${{ secrets.KUBECONFIG }}   # secret 存的是 kubeconfig 的内容，不是路径
         run: |
+          mkdir -p "$HOME/.kube"
+          echo "$KUBECONFIG_DATA" > "$HOME/.kube/config"
+          chmod 600 "$HOME/.kube/config"
           kubectl set image deployment/myapp \
             myapp=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
           kubectl rollout status deployment/myapp
 ```
+
+> Action 主版本（2026-12 核对）：`checkout@v7`、`setup-node@v7`、`codecov-action@v7`、`setup-buildx-action@v4`、`login-action@v4`、`build-push-action@v7`。更推荐用 OIDC 向云厂商换取短期凭证，而不是长期保存 kubeconfig。
 
 ---
 
@@ -109,6 +123,7 @@ jobs:
   - 使用 GitHub Secrets 存储敏感信息
   - 不同环境使用不同密钥
   - 定期轮转
+  - 第三方 Action 固定到 commit SHA（或用 Dependabot 更新），降低供应链风险
 
 回滚策略:
   kubectl rollout undo deployment/myapp

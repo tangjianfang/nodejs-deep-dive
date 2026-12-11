@@ -55,19 +55,23 @@ describe('POST /api/users', () => {
 
 ## 3. 数据库集成测试策略
 
-### 方案 A：使用真实测试数据库
+### 方案 A：使用真实测试数据库 + 每个测试前清理
 
 ```javascript
 // jest.setup.js
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient({ datasources: { db: { url: process.env.TEST_DATABASE_URL } } });
+// Prisma 7 起：必须通过 driver adapter 传入连接串，
+// `new PrismaClient({ datasources: ... })` / `datasourceUrl` 选项已被移除；
+// Client 由 `prisma-client` generator 生成到项目内（generator 的 output 路径）
+import { PrismaClient } from './generated/prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.TEST_DATABASE_URL }),
+});
 
 beforeEach(async () => {
-  // 在事务中运行测试，测试后自动回滚
-  await prisma.$transaction(async (tx) => {
-    // 清理测试数据
-    await tx.user.deleteMany();
-  });
+  // 每个测试前清理数据（注意：这是普通删除，事务提交后不会回滚）
+  await prisma.user.deleteMany();
 });
 
 afterAll(async () => {
@@ -75,17 +79,49 @@ afterAll(async () => {
 });
 ```
 
-### 方案 B：事务回滚（推荐）
+### 方案 B：事务回滚（适合仓储 / Service 层测试）
 
 ```javascript
-// 每个测试使用独立事务并回滚
-let tx;
-beforeEach(async () => {
-  tx = await prisma.$transaction(async (transaction) => transaction);
-  jest.spyOn(prisma, '$transaction').mockImplementation(fn => fn(tx));
-});
-afterEach(async () => {
-  await tx.$executeRaw`ROLLBACK`;
+// 每个测试包在一个事务里，结束时主动抛错强制回滚 → 数据从未提交，无需清理
+// ⚠️ Prisma 交互式事务的回调一返回就提交，tx 随即失效；
+//    所以不能先拿到 tx、再在 afterEach 里执行 ROLLBACK，必须在回调内部抛错
+class Rollback extends Error {}
+
+async function withRollback(testFn) {
+  try {
+    await prisma.$transaction(async (tx) => {
+      await testFn(tx);      // 被测代码必须使用传入的 tx（依赖注入），而不是全局 prisma
+      throw new Rollback();  // 抛错 → 整个事务回滚
+    });
+  } catch (err) {
+    if (!(err instanceof Rollback)) throw err; // 断言失败等真实错误要继续抛出
+  }
+}
+
+test('创建用户', () => withRollback(async (tx) => {
+  const user = await userService.create(tx, { email: 'a@test.com' });
+  expect(user.id).toBeDefined();
+}));
+```
+
+> 局限：supertest 打整个 HTTP 应用时，应用内部用的是自己的 PrismaClient / 自己的事务，
+> 这种回滚方案管不到它，用方案 A 或下面的方案 C。
+
+### 方案 C：Testcontainers（一次性真实 PostgreSQL 容器）
+
+```javascript
+// npm install -D testcontainers @testcontainers/postgresql   （需要本机有 Docker）
+import { PostgreSqlContainer } from '@testcontainers/postgresql';
+
+let container;
+beforeAll(async () => {
+  container = await new PostgreSqlContainer('postgres:17-alpine').start();
+  process.env.TEST_DATABASE_URL = container.getConnectionUri();
+  // 然后对这个库执行 migration，例如：npx prisma migrate deploy
+}, 60_000);
+
+afterAll(async () => {
+  await container.stop();
 });
 ```
 
@@ -109,6 +145,9 @@ test('调用 Payment API', async () => {
   expect(nock.isDone()).toBe(true); // 确认请求被触发
 });
 ```
+
+> nock 14+（2025-01 发布，要求 Node 18+）起才能拦截原生 `fetch`（undici）；更早的版本只拦截 `http` / `https`。
+> 用原生 fetch 的项目请确认 nock 版本（当前 15.x），或改用 MSW / undici 的 `MockAgent`。
 
 ---
 

@@ -34,6 +34,11 @@ OAuth2 Authorization Code Flow:
 ## 参考资料
 
 - [JWT 官网](https://jwt.io)
-- [OAuth 2.0 RFC 6749](https://tools.ietf.org/html/rfc6749)
+- [OAuth 2.0 RFC 6749](https://www.rfc-editor.org/rfc/rfc6749)
+- [PKCE RFC 7636](https://www.rfc-editor.org/rfc/rfc7636)
+- [OAuth 2.0 安全最佳实践 RFC 9700（2025-01，BCP 240）](https://www.rfc-editor.org/rfc/rfc9700)
+- [JWT 最佳实践 RFC 8725](https://www.rfc-editor.org/rfc/rfc8725)
 - [OWASP Top 10](https://owasp.org/www-project-top-ten/)
+- [OWASP 密码存储备忘单](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
 - [Node.js Crypto 文档](https://nodejs.org/api/crypto.html)
+- [Node.js 权限模型（Permission Model）](https://nodejs.org/api/permissions.html)

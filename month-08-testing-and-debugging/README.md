@@ -30,11 +30,14 @@
 
 排查工具:
   node --inspect → Chrome DevTools → Memory tab → Heap Snapshot
+  node --cpu-prof / --heap-prof → .cpuprofile / .heapprofile（DevTools 或 VS Code 打开）
 ```
 
 ## 参考资料
 
 - [Jest 官方文档](https://jestjs.io/docs/getting-started)
-- [Node.js Inspector](https://nodejs.org/en/docs/guides/debugging-getting-started)
+- [Node.js 调试入门（Debugging - Getting Started）](https://nodejs.org/en/learn/getting-started/debugging)
+- [Node.js 诊断指南（Diagnostics）](https://nodejs.org/en/learn/diagnostics/user-journey)
+- [Node.js 内置测试运行器（node:test）](https://nodejs.org/api/test.html)
 - [Clinic.js](https://clinicjs.org/)
 - [node:v8 模块文档](https://nodejs.org/api/v8.html)

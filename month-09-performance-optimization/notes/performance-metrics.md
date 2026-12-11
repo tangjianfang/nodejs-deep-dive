@@ -13,6 +13,8 @@
 
 ## 2. Prometheus + prom-client
 
+> ⚠️ 包名变更（2026-12 核实）：npm 上的 `prom-client` 已标记弃用，提示「已由 `@prometheus-io/client` 取代」（`prom-client` 最后版本 15.1.3；新包 0.16.1，仓库同为 `prometheus/client_js`，其 README 说明该包此前以 `prom-client` 发布）。下文示例沿用 `prom-client` 的写法；新项目请安装 `@prometheus-io/client`，API 请以新包文档为准（本文没有逐个核对两个包的 API 差异）。
+
 ```javascript
 // npm install prom-client
 const client = require('prom-client');
@@ -34,6 +36,7 @@ const httpDuration = new client.Histogram({
 app.use((req, res, next) => {
   const end = httpDuration.startTimer();
   res.on('finish', () => {
+    // route 用路由模板（/users/:id），不要用原始 URL：label 值无限增长（高基数）会撑爆 Prometheus
     end({ method: req.method, route: req.route?.path || 'unknown', status_code: res.statusCode });
   });
   next();
@@ -66,10 +69,16 @@ app.get('/metrics', async (req, res) => {
 process.memoryUsage()    // { heapUsed, heapTotal, rss, external }
 process.cpuUsage()       // { user, system }（微秒）
 process.uptime()         // 进程运行秒数
-process.eventLoopUtilization() // 事件循环使用率
+
+// 事件循环使用率（ELU）：注意是 perf_hooks 的 performance.eventLoopUtilization()，
+// process 上没有这个方法。返回 { idle, active, utilization }，
+// 把上一次的结果传进去可得到两次采样之间的增量
+const { performance, monitorEventLoopDelay } = require('perf_hooks');
+const elu1 = performance.eventLoopUtilization();
+// ... 过一段时间 ...
+const elu = performance.eventLoopUtilization(elu1); // elu.utilization：0~1，越接近 1 越饱和
 
 // libuv 事件循环延迟
-const { monitorEventLoopDelay } = require('perf_hooks');
 const h = monitorEventLoopDelay({ resolution: 20 });
 h.enable();
 setTimeout(() => {
@@ -96,7 +105,8 @@ const logger = pino({
 
 // 结构化日志（便于 ELK/Loki 查询）
 logger.info({ userId: 123, action: 'login', ip: '1.2.3.4' }, 'User logged in');
-// → {"level":"info","time":1700000000,"userId":123,"action":"login","ip":"1.2.3.4","msg":"User logged in"}
+// → {"level":"info","time":1700000000000,"pid":1234,"hostname":"...","userId":123,"action":"login","ip":"1.2.3.4","msg":"User logged in"}
+//   （pino 的 time 默认是毫秒时间戳，并自带 pid / hostname）
 
 // 请求日志中间件
 app.use((req, res, next) => {

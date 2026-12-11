@@ -119,7 +119,7 @@
 
 **背景**: `stream.pipe()` vs `stream.pipeline()` vs `for await...of`
 
-**决策**: 使用 `stream.pipeline()` + `promisify`，原因：
+**决策**: 使用 `node:stream/promises` 的 `pipeline()`（Promise 版，无需再 `promisify`），原因：
 - 自动处理错误传播和清理（`pipe()` 不会）
 - 比 `for await...of` 更适合多步骤转换链
 

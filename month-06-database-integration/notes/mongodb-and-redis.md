@@ -1,5 +1,7 @@
 # MongoDB 与 Redis 深度解析
 
+> 📌 版本说明（2026-12）：官方 `mongodb` driver 当前为 7.x（要求 Node ≥ 20.19），Mongoose 为 9.x；`ioredis` 6.x（2026-07 发布，要求 Node ≥ 20，默认使用 RESP3，需要 v5 行为可设 `protocol: 2`），node-redis 为 6.x。
+
 ## Part 1: MongoDB
 
 ### 1. 聚合管道 (Aggregation Pipeline)
@@ -106,7 +108,7 @@ Primary ──写──→ Secondary 1
 // 读写关注点配置
 const client = new MongoClient(uri, {
   readPreference: 'secondaryPreferred', // 读写分离：读取优先用从节点
-  writeConcern: { w: 'majority', j: true, wtimeout: 5000 },
+  writeConcern: { w: 'majority', journal: true, wtimeoutMS: 5000 }, // j / wtimeout 已弃用，改用 journal / wtimeoutMS
   readConcern: { level: 'majority' },   // 读取已提交到大多数节点的数据
 });
 ```
@@ -123,7 +125,7 @@ SET key value EX 3600   # 设置值，过期时间 1 小时
 GET key
 INCR counter            # 原子递增（计数器）
 MGET key1 key2 key3     # 批量获取
-SETNX key value         # SET if Not eXists（分布式锁基础）
+SETNX key value         # SET if Not eXists（已被 SET ... NX 取代，见下文分布式锁）
 ```
 
 #### Hash（哈希）
@@ -132,7 +134,7 @@ HSET user:1 name "Alice" email "alice@example.com" age 30
 HGET user:1 name        # "Alice"
 HGETALL user:1          # { name: "Alice", email: ..., age: 30 }
 HINCRBY user:1 age 1    # 原子递增某字段
-HMSET user:1 ...        # 批量设置（Redis 4.0 后 HSET 支持多字段）
+HMSET user:1 ...        # 已弃用（Redis 4.0 起 HSET 支持多字段，直接用 HSET）
 ```
 
 #### List（列表）—— 实现消息队列、时间线
@@ -164,7 +166,7 @@ ZADD leaderboard 2300 "Bob"
 ZRANGE leaderboard 0 -1 WITHSCORES REV  # 倒序（排行榜）
 ZRANK leaderboard "Alice"        # 排名
 ZINCRBY leaderboard 100 "Alice"  # 分数 +100
-ZRANGEBYSCORE leaderboard 1000 2000  # 范围查询
+ZRANGEBYSCORE leaderboard 1000 2000  # 范围查询（Redis 6.2+ 已被 ZRANGE ... BYSCORE 取代）
 ```
 
 #### Stream（流）—— 事件溯源、日志
@@ -230,6 +232,8 @@ await pub.publish('user-events', JSON.stringify({
 ```
 
 #### 分布式锁（SET NX EX）
+
+> ⚠️ 单实例 Redis 锁在主从故障切换时可能丢锁；对一致性要求高的场景需要 Redlock 或带 fencing token 的方案。
 ```javascript
 async function acquireLock(lockKey, lockValue, ttlSeconds = 30) {
   // SET key value NX EX ttl（原子操作：不存在才设置，同时设置过期时间）
@@ -263,7 +267,7 @@ try {
 }
 ```
 
-#### 滑动窗口限流
+#### 固定窗口限流
 ```javascript
 async function isRateLimited(userId, limit = 100, windowSeconds = 60) {
   const key = `rate:${userId}:${Math.floor(Date.now() / 1000 / windowSeconds)}`;
@@ -272,6 +276,8 @@ async function isRateLimited(userId, limit = 100, windowSeconds = 60) {
   return current > limit;
 }
 ```
+
+> 这是**固定窗口**计数（窗口边界附近可能出现 2 倍突发），且 INCR 与 EXPIRE 不是原子的。要做真正的滑动窗口，用 Sorted Set（ZADD + ZREMRANGEBYSCORE + ZCARD）；生产中把多步操作放进 Lua 脚本或 MULTI。
 
 ---
 

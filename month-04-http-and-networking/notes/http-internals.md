@@ -11,6 +11,8 @@ HTTP (HyperText Transfer Protocol) 是应用层协议，运行在 TCP 之上（H
 链路层:  Ethernet / Wi-Fi
 ```
 
+> 📌 **规范现状**：HTTP 语义 / 缓存 / HTTP/1.1 报文已由 RFC 9110 / 9111 / 9112 取代旧的 RFC 7230–7235（及 RFC 2616）；HTTP/2 现行为 RFC 9113，HTTP/3 为 RFC 9114（基于 RFC 9000 QUIC）。
+
 ---
 
 ## 2. HTTP/1.1 请求报文解剖
@@ -48,7 +50,7 @@ METHOD SP Request-URI SP HTTP-Version CRLF
 
 ```
 HTTP/1.1 200 OK\r\n
-Date: Mon, 03 Mar 2026 10:00:00 GMT\r\n
+Date: Tue, 03 Mar 2026 10:00:00 GMT\r\n
 Server: nginx/1.24.0\r\n
 Content-Type: application/json; charset=utf-8\r\n
 Content-Length: 42\r\n
@@ -73,7 +75,7 @@ HTTP-Version SP Status-Code SP Reason-Phrase CRLF
 |--------|------|---------|
 | 100 Continue | 服务器已收到请求头，客户端可继续发送 body | 大文件上传前确认 |
 | 101 Switching Protocols | 协议切换 | WebSocket Upgrade |
-| 103 Early Hints | 预加载提示 | 提前推送资源链接 |
+| 103 Early Hints | 预加载提示 | 提前推送资源链接（Node.js 18.11+ 可用 `res.writeEarlyHints()`）|
 
 ### 2xx — 成功
 | 状态码 | 含义 | 使用场景 |
@@ -101,7 +103,7 @@ HTTP-Version SP Status-Code SP Reason-Phrase CRLF
 | 404 Not Found | 资源不存在 | 路由未匹配 |
 | 405 Method Not Allowed | 方法不允许 | 对 GET 路由发 POST |
 | 409 Conflict | 冲突 | 唯一键重复 |
-| 422 Unprocessable Entity | 语义错误 | 业务校验失败 |
+| 422 Unprocessable Content | 语义错误（RFC 9110 前称 Unprocessable Entity）| 业务校验失败 |
 | 429 Too Many Requests | 请求过多 | 熔断/限流 |
 
 ### 5xx — 服务端错误
@@ -145,7 +147,7 @@ Content-Encoding: br      # Brotli，比 gzip 压缩率更高
 | gzip | 中 | 快 | 通用 |
 | deflate | 低 | 最快 | 少用（实现不一致） |
 | br (Brotli) | 高 | 慢 | HTTPS 下使用 |
-| zstd | 高 | 很快 | 新兴，Firefox 支持 |
+| zstd | 高 | 很快 | 较新，Chrome 123+ / Firefox 126+ / Safari 26.3+ 已支持 |
 
 ### Transfer-Encoding（传输编码）
 ```http
@@ -170,12 +172,12 @@ pedia \r\n
 Cache-Control: no-cache          # 不使用缓存（需向服务器验证）
 Cache-Control: no-store          # 不缓存任何内容
 If-None-Match: "33a64df5514"     # 发送上次的 ETag
-If-Modified-Since: Mon, 03 Mar 2026 00:00:00 GMT
+If-Modified-Since: Tue, 03 Mar 2026 00:00:00 GMT
 
 # 响应
 Cache-Control: max-age=3600, public
 ETag: "33a64df551425fcc55e"
-Last-Modified: Mon, 03 Mar 2026 09:00:00 GMT
+Last-Modified: Tue, 03 Mar 2026 09:00:00 GMT
 Vary: Accept-Encoding            # 按压缩方式分别缓存
 ```
 
@@ -286,7 +288,7 @@ HTTPParser (C++ binding, llhttp)
     ↓ 解析请求行和headers
 IncomingMessage (req)    ← 继承 Readable stream
     ↓
-OutgoingMessage (res)    ← 继承 Writable stream
+OutgoingMessage (res)    ← 继承 Stream（接口与 Writable 类似）
     ↓
 'request' 事件触发 → 用户 handler
 ```
@@ -297,10 +299,9 @@ EventEmitter
   └── Stream
         ├── Readable
         │     └── IncomingMessage (req)
-        └── Writable
-              └── OutgoingMessage
-                    ├── ServerResponse (res)
-                    └── ClientRequest
+        └── OutgoingMessage        ← 直接继承 Stream（不是 Writable）
+              ├── ServerResponse (res)
+              └── ClientRequest
 ```
 
 ### 基本使用
@@ -362,8 +363,8 @@ http.Agent
 const http = require('http');
 
 const agent = new http.Agent({
-  keepAlive: true,        // 启用 Keep-Alive（默认 false）
-  keepAliveMsecs: 1000,   // Keep-Alive 心跳间隔
+  keepAlive: true,        // 启用 Keep-Alive（new Agent 默认 false；http.globalAgent 自 v19 起默认 true）
+  keepAliveMsecs: 1000,   // TCP Keep-Alive 探测的初始延迟（keepAlive 为 true 时生效）
   maxSockets: 10,         // 每个 host 最大并发连接数（默认 Infinity）
   maxFreeSockets: 5,      // 最大空闲连接数（默认 256）
   timeout: 5000,          // socket 超时
@@ -390,8 +391,10 @@ const req = http.request({
 // 方式1: 每次请求使用新连接
 http.request({ ..., agent: false });
 
-// 方式2: 使用全局默认 agent（默认不 keepAlive）
-http.globalAgent  // maxSockets: Infinity, keepAlive: false
+// 方式2: 显式创建 keepAlive: false 的 agent
+//   （v19+ 的 http.globalAgent 默认 keepAlive: true、timeout 5s，不再等于"不复用"）
+const noReuseAgent = new http.Agent({ keepAlive: false });
+http.globalAgent  // maxSockets: Infinity, keepAlive: true（v19+）
 ```
 
 ---
@@ -431,7 +434,7 @@ socket.on('end', () => {
 
 - [ ] 用 Wireshark 或 `tcpdump` 抓取一次 HTTP 请求，手动解读报文
 - [ ] 用 `net` 模块实现一个能处理 GET/POST 的最小 HTTP 服务器
-- [ ] 配置 `http.Agent` 的 `keepAlive: true`，对比请求延迟
+- [ ] 对比 `keepAlive: true` / `keepAlive: false` 两种 `http.Agent` 的请求延迟（v19+ 全局 agent 默认已开启）
 - [ ] 实现一个支持 Chunked 传输的流式响应
 - [ ] 理解 304 Not Modified 的完整缓存协商流程
 - [ ] 分析 `Transfer-Encoding: chunked` 的格式，手动解码

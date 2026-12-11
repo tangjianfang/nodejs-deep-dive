@@ -60,7 +60,7 @@ PostgreSQL + Prisma | MongoDB + Redis | BullMQ
 ## Slide 4 — Prisma：类型安全的 ORM
 
 ```typescript
-// schema.prisma
+// schema.prisma（Prisma 7：连接串在 prisma.config.ts，generator 为 prisma-client）
 model User {
   id    Int    @id @default(autoincrement())
   email String @unique
@@ -70,11 +70,12 @@ model User {
 // 代码中
 const user = await prisma.user.findUnique({
   where: { id: 1 },
-  include: { posts: true },  // JOIN，不是 N+1
+  include: { posts: true },  // 批量加载关联（IN 查询或 JOIN），不是 N+1
 });
 ```
 
 🗣️ Prisma 的亮点是类型推导——返回类型自动包含 posts 字段。
+（版本提示：本次以 Prisma 7.x 为准；Prisma 8 仍是 RC，schema.prisma 改为 contract.prisma、查询 API 重写。）
 
 ---
 
@@ -112,7 +113,7 @@ Producer → Redis → Worker
   ✅ 原子性 job 状态转换（Lua 脚本）
   ✅ 自动重试 + 指数退避
   ✅ 并发控制（concurrency）
-  ✅ 延迟任务 + cron 调度
+  ✅ 延迟任务 + cron 调度（Job Scheduler）
   ✅ 优雅关机（等待 active job 完成）
 ```
 
@@ -128,6 +129,8 @@ Producer → Redis → Worker
 | 文档存储 | MongoDB + Mongoose | 灵活 Schema、聚合管道 |
 | 缓存/锁 | Redis | 高性能、原子操作 |
 | 消息队列 | BullMQ | 可靠、支持重试 |
+
+> 版本现状（2026-12）：Prisma 7.x（8.0 RC）· Mongoose 9.x · ioredis 6.x · BullMQ 6.x
 
 🗣️ 这四个是 Node.js 后端最常见的数据层组合。
 

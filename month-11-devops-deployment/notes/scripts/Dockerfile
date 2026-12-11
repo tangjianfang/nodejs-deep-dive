@@ -1,6 +1,7 @@
 # ─── 阶段 1: 构建阶段 ──────────────────────────────────────────────────────────
-# 使用完整 Node.js 镜像安装依赖并构建
-FROM node:20-alpine AS builder
+# 使用 Node.js 镜像安装依赖并构建
+# node:24-alpine = v24 LTS（本仓库验证基线）；当前 Active LTS 为 v26，可替换为 node:26-alpine
+FROM node:24-alpine AS builder
 
 # 安装构建工具（需要编译原生模块时使用）
 RUN apk add --no-cache python3 make g++
@@ -12,6 +13,8 @@ WORKDIR /app
 COPY package*.json ./
 
 # 安装全部依赖（包括 devDependencies，用于构建/测试）
+# 注意：--ignore-scripts 会跳过依赖的 install 脚本，bcrypt、sharp 等需要编译/下载二进制的
+# 原生模块会因此不可用；用到它们时去掉该选项（上面的 python3/make/g++ 就是为此准备的）
 RUN npm ci --ignore-scripts
 
 # 复制源码
@@ -24,11 +27,11 @@ COPY . .
 # RUN npm test -- --passWithNoTests
 
 # 只保留生产依赖
-RUN npm prune --production
+RUN npm prune --omit=dev
 
 # ─── 阶段 2: 运行阶段 ──────────────────────────────────────────────────────────
 # 最小化镜像，只包含运行时所需
-FROM node:20-alpine AS runtime
+FROM node:24-alpine AS runtime
 
 # 安全标签
 LABEL maintainer="nodejs-deep-dive"
@@ -79,11 +82,12 @@ FROM runtime AS development
 # 切回 root 安装 devDependencies
 USER root
 COPY --from=builder --chown=node:node /app/node_modules ./node_modules
-RUN npm install --only=dev
+RUN npm install --include=dev   # --only=dev 已弃用
 USER node
 
 ENV NODE_ENV=development
 
+# 仅限开发：0.0.0.0 会把 inspector 暴露给整个网络，生产环境禁止
 CMD ["node", "--inspect=0.0.0.0:9229", "src/index.js"]
 
 # ─── 使用说明 ──────────────────────────────────────────────────────────────────

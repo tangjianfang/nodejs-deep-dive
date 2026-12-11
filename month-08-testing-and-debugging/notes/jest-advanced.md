@@ -1,5 +1,10 @@
 # Jest 高级用法深度解析
 
+> 版本说明：本文以 Jest 30（当前 30.x）为准，要求 Node 18+。相对 Jest 29，30 移除了别名断言
+> （`toBeCalled` → `toHaveBeenCalled`、`toThrowError` → `toThrow` 等）、`jest.genMockFromModule`
+> （改用 `jest.createMockFromModule`），CLI 的 `--testPathPattern` 改为 `--testPathPatterns`。
+> 本文示例均已使用新名称。
+
 ## 1. Mock、Spy、Stub 区别
 
 ```
@@ -133,19 +138,21 @@ test('API 响应格式不变', async () => {
 test('内联快照', () => {
   expect(formatUser({ id: 1, name: 'Alice' }))
     .toMatchInlineSnapshot(`
-      Object {
+      {
         "displayName": "Alice",
         "id": 1,
       }
     `);
 });
+// Jest 29 起默认不再输出 `Object {` / `Array [` 前缀（snapshotFormat.printBasicPrototype 默认为 false）
+// 如需恢复旧格式：snapshotFormat: { escapeString: true, printBasicPrototype: true }
 ```
 
 ---
 
 ## 7. 覆盖率配置
 
-```json
+```javascript
 // jest.config.js
 module.exports = {
   collectCoverageFrom: ['src/**/*.js'],
@@ -160,6 +167,10 @@ module.exports = {
   coverageReporters: ['text', 'lcov', 'html'],
 };
 ```
+
+> Jest 之外的选择：Node 内置的 `node:test`（稳定；`mock`、快照测试均已稳定，
+> 覆盖率仍需 `--experimental-test-coverage`，属实验特性）和 Vitest（当前 5.x，API 与 Jest 接近）。
+> 新项目可以按"是否想零依赖 / 是否用 Vite / 现有 Jest 生态"来选。
 
 ---
 

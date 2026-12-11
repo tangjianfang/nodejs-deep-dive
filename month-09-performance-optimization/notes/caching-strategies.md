@@ -95,6 +95,9 @@ class LRUCache {
 }
 ```
 
+> 生产环境不必自己造轮子：`lru-cache`（当前 v11）内置 `max` / `maxSize` / `ttl`，
+> 并提供 `fetchMethod` + `cache.fetch()` 做异步加载。上面的实现用来理解 O(1) 的 LRU 原理。
+
 ---
 
 ## 5. 缓存雪崩、穿透、击穿
@@ -119,4 +122,5 @@ class LRUCache {
 - [ ] 实现 LRU 缓存，验证正确性
 - [ ] 在 Express 中加入 Redis cache-aside 中间件
 - [ ] 为 TTL 加随机抖动，防止缓存雪崩
-- [ ] 压测对比：有缓存 vs 无缓存的响应时间
+- [ ] 压测对比：有缓存 vs 无缓存的响应时间（`npx autocannon -c 100 -d 30 http://localhost:3000/api/users`，
+      `-c` 并发连接数、`-d` 持续秒数）

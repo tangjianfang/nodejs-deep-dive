@@ -35,7 +35,7 @@ NestJS:   "Angular 风格的 Node.js，DI 容器让大型项目更可维护"
 
 ```javascript
 // Express 的本质：维护一个函数队列
-app._router.stack = [
+app.router.stack = [   // Express 5（4.x 为 app._router.stack）
   { handle: loggerMiddleware, path: '/' },
   { handle: authMiddleware, path: '/api' },
   { handle: userRouter, path: '/api/users' },
@@ -56,7 +56,8 @@ function next(err) {
   // 错误中间件（4参数）vs 普通中间件（3参数）
   if (err && layer.fn.length !== 4) return next(err); // 跳过
   
-  layer.fn(err ?? req, req, res, next);     // 调用！
+  if (err) layer.fn(err, req, res, next);   // 错误中间件: (err, req, res, next)
+  else     layer.fn(req, res, next);        // 普通中间件: (req, res, next)
 }
 ```
 
@@ -119,8 +120,6 @@ node month-05-express-koa-deep-dive/notes/scripts/demo-koa-compose.js
 1 进入 → 2 进入 → 3 处理请求 → 2 退出 → 1 退出
 
 ⏱ GET /api/users - 52ms
-
-✓ 循环依赖检测: AService → BService → AService
 ```
 
 ### 三个关键设计
@@ -226,6 +225,8 @@ Factory Provider 是处理需要异步初始化的场景（Redis、DB、外部 A
 | 已有 Angular 团队 | NestJS | 同样的装饰器模式 |
 | 追求极致性能 | Fastify | 比三者都快 |
 
+> 版本现状（2026-12）：Express 5.x · Koa 3.x · Fastify 5.x · NestJS 12.x
+
 ### Bundle Size 和启动时间
 ```
 Express: ~500KB, <100ms
@@ -270,6 +271,6 @@ Level 3: node demo-nestjs-di.js，为 IoCContainer 添加 REQUEST scope 支持
 ---
 
 *📌 参考资料*  
-- [Express 4.x 源码](https://github.com/expressjs/express)  
+- [Express 源码](https://github.com/expressjs/express)（5.x；Router 已拆为独立的 pillarjs/router 包）  
 - [koa-compose 37行源码](https://github.com/koajs/compose/blob/master/index.js)  
 - [NestJS 依赖注入原理](https://docs.nestjs.com/fundamentals/custom-providers)

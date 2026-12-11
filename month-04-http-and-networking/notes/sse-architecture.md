@@ -1,6 +1,6 @@
 # HTTPS 命令 + SSE 事件回推：架构与实现
 
-> 类型：arch ｜ 模式：Mixed ｜ 代码基线：`98c8d05` ｜ 最后核对：2026-12-11 ｜ 范围：`month-04-http-and-networking/notes/scripts/demo-sse.js`、`month-04-http-and-networking/notes/sse.md` ｜ lang: zh
+> 类型：arch ｜ 模式：Mixed ｜ 代码基线：`9e41918` ｜ 最后核对：2026-12-11 ｜ 范围：`month-04-http-and-networking/notes/scripts/demo-sse.js`、`month-04-http-and-networking/notes/sse.md` ｜ lang: zh
 
 ## Overview
 
@@ -281,7 +281,6 @@ stateDiagram-v2
 
 ## 待确认项
 
-- [ ] `demo-sse.js` 提交后，把代码基线更新为包含它的提交（现在的 `98c8d05` 不含该文件）
 - [ ] nginx 之后事件是否逐条到达（`curl -N` 验证），对应 R-004
 - [ ] 真实浏览器里 `EventSource` 的重连和 `Last-Event-ID` 行为，对应 R-005
 - [ ] NestJS `@Sse()` 的集成方式和优雅关闭行为未验证

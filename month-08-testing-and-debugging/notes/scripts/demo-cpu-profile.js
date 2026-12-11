@@ -2,7 +2,8 @@
  * demo-cpu-profile.js
  * 演示 CPU 性能问题诊断：热点函数识别、性能对比
  * 运行: node demo-cpu-profile.js
- * 使用 --prof: node --prof demo-cpu-profile.js && node --prof-process isolate-*.log
+ * 推荐 --cpu-prof: node --cpu-prof demo-cpu-profile.js  → 生成 CPU.*.cpuprofile，用 Chrome DevTools / VS Code 打开看火焰图
+ * 或 --prof:      node --prof demo-cpu-profile.js && node --prof-process isolate-*.log
  */
 
 'use strict';
@@ -16,7 +17,7 @@ console.log('=== 场景 1：字符串拼接 ===');
 function slowStringConcat(n) {
   let result = '';
   for (let i = 0; i < n; i++) {
-    result += `item-${i},`; // ❌ 每次都创建新字符串
+    result += `item-${i},`; // ❌ 每次 += 都产生新的 ConsString 节点（V8 用 rope 优化，差距通常不大，以实测 / profile 为准）
   }
   return result;
 }
@@ -151,5 +152,6 @@ function printSummary() {
   console.log('1. 字符串拼接   → 使用 Array.join');
   console.log('2. CPU 密集     → setImmediate 分块 or Worker Thread');
   console.log('3. 性能测量     → performance.mark/measure');
-  console.log('4. CPU 分析     → node --prof + clinic flame');
+  console.log('4. CPU 分析     → node --cpu-prof（或 --prof）+ 火焰图（Chrome DevTools / clinic flame）');
+  console.log('5. 微基准结果会受 JIT 预热影响（场景 2 手动循环并不一定更快），优化前先 profile，别靠直觉');
 }

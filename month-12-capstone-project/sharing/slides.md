@@ -21,7 +21,7 @@ Month 11  DevOps & 部署               ── Docker、K8s、CI/CD
 Month 12  综合实战                    ── 系统设计、ADR、生产检查清单
 ```
 
-**12 个月 · 60+ 专题笔记 · 60+ 可运行脚本**
+**12 个月 · 36 篇专题笔记 · 36 个可运行 demo 脚本**
 
 🗣️ **主讲思路**: 回顾全年，让大家感受到自己走了多远
 
@@ -37,8 +37,8 @@ Month 12  综合实战                    ── 系统设计、ADR、生产检�
 │  │  timers  │→│ pending  │→│   poll   │→│ check │ │
 │  │setTimeout│  │ I/O cbs  │  │等待 I/O  │  │setImm.│ │
 │  └─────────┘  └──────────┘  └──────────┘  └───────┘ │
-│                      ↑ 每轮结束前清空 microtask queue  │
-│                      └─ Promise.then / queueMicrotask │
+│        ↑ 每个回调执行完：先清空 nextTick 队列，        │
+│          再清空 microtask（Promise.then 等）           │
 └──────────────────────────────────────────────────────┘
 ```
 
@@ -62,14 +62,15 @@ Month 12  综合实战                    ── 系统设计、ADR、生产检�
 // ❌ pipe() 不传递错误
 readable.pipe(transform).pipe(writable);
 
-// ✅ pipeline() 自动清理资源
+// ✅ pipeline() 自动清理资源（import { pipeline } from 'node:stream/promises'）
 await pipeline(readable, transform, writable);
 ```
 
 ### 2. 并发控制
 ```javascript
 // ❌ 同时发 10000 个请求
-await Promise.all(urls.map(fetch));
+//    （另外：urls.map(fetch) 会把下标当作 fetch 的第二个参数，应写成 url => fetch(url)）
+await Promise.all(urls.map(url => fetch(url)));
 
 // ✅ 最多 10 并发
 const limiter = pLimit(10);
@@ -100,7 +101,7 @@ process.on('SIGTERM', async () => {
 // ❌ 字符串比较提前短路
 if (userToken === storedToken) { ... }
 
-// ✅ 固定时间比较
+// ✅ 固定时间比较（a、b 必须是等长的 Buffer，长度不同会抛错，先比长度）
 crypto.timingSafeEqual(a, b);
 ```
 
@@ -185,7 +186,7 @@ docker run        →    Compose + 健康检查    →    K8s + HPA + 灰度发�
 
 □ 你的 JWT 是 HS256 还是 RS256？私钥在哪里？
 
-□ 你的密码用 bcrypt/scrypt 存储吗（不是 MD5）?
+□ 你的密码用 argon2id/scrypt/bcrypt 存储吗（不是 MD5）?
 
 □ 上次内存泄漏是怎么发现的？多久后才发现？
 ```

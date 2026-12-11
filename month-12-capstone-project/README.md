@@ -45,7 +45,7 @@ API Gateway (限流 + 路由 + JWT 认证)
 ```
 用户数: 10M DAU
 每用户每天发帖: 1次 → 10M 帖子/天 → 115 TPS (写)
-每用户读时间线: 20次 → 2000 TPS (读)
+每用户读时间线: 20次 → ≈2300 TPS (读)
 关注者平均数: 300人 → fan-out 3B次/天 (Redis 写)
 ```
 
@@ -53,9 +53,10 @@ API Gateway (限流 + 路由 + JWT 认证)
 
 | 层 | 技术 |
 |---|------|
+| 运行时 | Node.js v24 LTS（当前 Active LTS 为 v26） |
 | API | NestJS + Koa |
 | 数据库 | PostgreSQL + Prisma |
-| 缓存 | Redis 6.x |
+| 缓存 | Redis 8.x（或兼容的 Valkey 9.x） |
 | 队列 | BullMQ |
 | 容器 | Docker + K8s |
 | CI/CD | GitHub Actions |

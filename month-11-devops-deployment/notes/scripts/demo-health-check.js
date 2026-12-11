@@ -7,6 +7,7 @@
 'use strict';
 
 const http = require('http');
+const v8 = require('v8');
 
 // ─── 健康状态管理 ──────────────────────────────────────────────────────────────
 
@@ -137,8 +138,10 @@ health.addLivenessCheck('event-loop', async () => {
 
 health.addLivenessCheck('memory', async () => {
   if (memoryLeakDetector > 900) throw new Error('Memory usage too high');
-  const { heapUsed, heapTotal } = process.memoryUsage();
-  const usageRatio = heapUsed / heapTotal;
+  // 和堆上限（heap_size_limit）比，而不是 heapTotal：heapTotal 是 V8 按需提交的堆，
+  // heapUsed/heapTotal 会在堆扩容前逼近 1，用它做 liveness 会误杀健康的进程
+  const { heapUsed } = process.memoryUsage();
+  const usageRatio = heapUsed / v8.getHeapStatistics().heap_size_limit;
   if (usageRatio > 0.95) throw new Error(`Heap usage ${(usageRatio * 100).toFixed(0)}% critical`);
 });
 

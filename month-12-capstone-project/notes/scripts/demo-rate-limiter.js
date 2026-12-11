@@ -90,7 +90,8 @@ class SlidingWindowCounterLimiter {
     let entry = this._windows.get(key);
 
     if (!entry || entry.windowStart !== currentWindowStart) {
-      const previousCount = entry ? entry.current : 0;
+      // 只有「紧邻的上一个窗口」才参与加权；中间隔了整整一个窗口以上，上个窗口的计数已经失效
+      const previousCount = entry && entry.windowStart === currentWindowStart - this.windowMs ? entry.current : 0;
       entry = { current: 0, previous: previousCount, windowStart: currentWindowStart };
       this._windows.set(key, entry);
     }
@@ -132,7 +133,8 @@ class TokenBucketLimiter {
 
     if (tokensToAdd > 0) {
       bucket.tokens = Math.min(this.capacity, bucket.tokens + tokensToAdd);
-      bucket.lastRefill = now;
+      // 只前进「已补充的整数个间隔」；直接写 now 会丢掉不足一个间隔的零头，实际速率会低于 refillRate
+      bucket.lastRefill += Math.floor(elapsed / this.refillIntervalMs) * this.refillIntervalMs;
     }
   }
 

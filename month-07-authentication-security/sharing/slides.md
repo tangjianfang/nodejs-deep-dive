@@ -64,6 +64,8 @@ HS256（对称）:           RS256（非对称）:
 3. Payload 明文泄露
    Payload 只是 Base64，不是加密
    → 防御: 不放敏感数据 / 用 JWE
+
+另外别忘了: 验签之外还要校验 exp / iss / aud（RFC 8725）
 ```
 
 🗣️ 演示 alg:none 攻击与防御代码。
@@ -86,6 +88,8 @@ Browser         App(Client)        Auth Server
    │               │←─── access_token ──│
 ```
 
+PKCE（S256）现在是所有客户端的标配（RFC 9700）；Implicit / 密码模式不要再用。
+
 🗣️ 演示 `demo-oauth2-flow.js`，展示完整 PKCE 流程。
 
 ---
@@ -95,9 +99,9 @@ Browser         App(Client)        Auth Server
 ```
 场景              → 推荐算法
 ─────────────────────────────────
-对称加密           → AES-256-GCM
-密码存储           → scrypt / Argon2id
-数字签名           → RSA-2048 / ECDSA P-256
+对称加密           → AES-256-GCM（IV 不可重用）
+密码存储           → Argon2id（首选）/ scrypt / bcrypt
+数字签名           → RSA-2048 / ECDSA P-256 / Ed25519
 消息认证           → HMAC-SHA256
 随机 token        → crypto.randomBytes(32)
 时序安全比较       → crypto.timingSafeEqual()
@@ -113,8 +117,8 @@ Browser         App(Client)        Auth Server
 Month 08: 测试与调试的艺术
   Jest 高级用法（mock、spy、fake timer）
   集成测试（supertest + testcontainers）
-  内存泄漏排查（heapdump + Chrome DevTools）
-  CPU profile 分析（--prof + 火焰图）
+  内存泄漏排查（v8.writeHeapSnapshot + Chrome DevTools）
+  CPU profile 分析（--cpu-prof + 火焰图）
 ```
 
 🗣️ **提问：大家项目的测试覆盖率是多少？有没有遇到难以定位的内存泄漏？**

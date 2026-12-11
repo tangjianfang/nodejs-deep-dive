@@ -15,7 +15,7 @@ Node.js 提供 4 种流抽象，所有流都继承自 `EventEmitter`。
 
 ## 2. Readable Stream
 
-### 两种消费模式
+### 三种消费模式
 
 ```js
 const readable = fs.createReadStream('large-file.csv');
@@ -30,6 +30,11 @@ readable.on('readable', () => {
     process(chunk);
   }
 });
+
+// ③ 异步迭代（现代写法：背压、错误和关闭都由迭代器协议处理）
+for await (const chunk of readable) {
+  process(chunk);
+}
 ```
 
 ### 自定义 Readable
@@ -158,6 +163,23 @@ await pipeline(
 // 任何一步报错，所有流都自动销毁
 ```
 
+### 6.1 pipeline 里直接用异步生成器
+
+```js
+// 异步生成器可以直接充当转换步骤；错误传播与背压仍由 pipeline 统一处理
+await pipeline(
+  Readable.from(['a', 'b', 'c']),
+  async function* (source) {
+    for await (const chunk of source) yield chunk.toUpperCase();
+  },
+  fs.createWriteStream('out.txt')
+);
+```
+
+- Web Streams 互转：`Readable.toWeb()` / `Readable.fromWeb()`（Node.js 24.0 / 22.17 起稳定）
+- `stream.compose()`：v26.2 起标记为稳定
+- `readable.map()` / `filter()` / `take()` 等迭代 helper：v26 文档里仍是 Experimental，生产中慎用
+
 ---
 
 ## 7. 对象模式（objectMode）
@@ -173,12 +195,13 @@ class ParseJsonLine extends Transform {
   }
 
   _transform(line, encoding, callback) {
+    let obj;
     try {
-      this.push(JSON.parse(line.toString()));
+      obj = JSON.parse(line.toString());
     } catch (e) {
-      this.emit('error', e);
+      return callback(e); // 错误交给流机制：销毁流并传播给 pipeline（不要 emit('error') 之后又 callback()）
     }
-    callback();
+    callback(null, obj);  // 等价于 this.push(obj); callback();
   }
 }
 ```

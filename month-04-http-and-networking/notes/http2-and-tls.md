@@ -4,15 +4,17 @@
 
 | 特性 | HTTP/1.1 | HTTP/2 |
 |------|----------|--------|
-| 发布年份 | 1997 (RFC 2616) | 2015 (RFC 7540) |
+| 发布年份 | 1997 (RFC 2068)，现行 RFC 9110/9112 | 2015 (RFC 7540)，现行 RFC 9113 |
 | 传输格式 | 文本 | **二进制帧** |
 | 多路复用 | ❌（流水线有队头阻塞）| ✅（一个 TCP 连接多个流）|
 | 头部压缩 | ❌（每次完整发送）| ✅ **HPACK** 压缩 |
-| 服务器推送 | ❌ | ✅ Server Push |
-| 优先级 | ❌ | ✅ 流优先级 |
+| 服务器推送 | ❌ | ✅ Server Push（主流浏览器已移除）|
+| 优先级 | ❌ | ✅ 流优先级（RFC 9113 已弃用，改用 RFC 9218）|
 | 连接数 | 浏览器每域名 6 个 | 1 个（多路复用）|
 | TLS 要求 | 非必须 | 事实上必须（浏览器强制）|
 | 头部大小写 | 大小写不敏感 | **全小写**（伪头部以 `:` 开头）|
+
+> HTTP/3（RFC 9114）把 HTTP 语义搬到 QUIC（UDP 之上，RFC 9000），彻底消除 TCP 层的队头阻塞。Node.js 目前只有实验性的 `node:quic`（需 `--experimental-quic`，v26 源码文档标注 Stability 1.0 Early development，官网发布的 v24 / v26 API 页面里还没有它），没有稳定的内置 HTTP/3 支持，生产中一般由 Nginx、Caddy 或 CDN 终结 HTTP/3。
 
 ---
 
@@ -35,7 +37,7 @@ HTTP/1.1 是文本协议，HTTP/2 在 TCP 之上增加了**帧 (Frame)**层：
 |------|------|------|
 | 0x0 | DATA | 传输请求/响应 body |
 | 0x1 | HEADERS | 传输头部（压缩后）|
-| 0x2 | PRIORITY | 设置流优先级 |
+| 0x2 | PRIORITY | 设置流优先级（RFC 9113 已弃用）|
 | 0x3 | RST_STREAM | 重置/取消一个流 |
 | 0x4 | SETTINGS | 连接参数配置 |
 | 0x5 | PUSH_PROMISE | 服务器推送预告 |
@@ -72,6 +74,8 @@ Stream 3: GET /style.css  (depends on stream 1, weight 32)
 Stream 5: GET /app.js     (depends on stream 1, weight 16)
 Stream 7: GET /logo.png   (no dependency, weight 1)
 ```
+
+> ⚠️ 这套「依赖树 + 权重」的优先级方案在 RFC 9113 中已被弃用（各实现差异大），现改用 RFC 9218 的 `Priority` 头 / `PRIORITY_UPDATE` 帧。Node.js 自 v24.2.0 / v22.17.0 起弃用并停用 `stream.priority()` 与 `weight` 选项（DEP0194，最新文档标为 End-of-Life）。
 
 ---
 
@@ -232,7 +236,9 @@ openssl req -new -x509 -key key.pem -out cert.pem -days 365 \
 
 # 或一步完成
 openssl req -x509 -newkey rsa:2048 -keyout key.pem -out cert.pem \
-  -days 365 -nodes -subj "/CN=localhost"
+  -days 365 -nodes -subj "/CN=localhost" \
+  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"   # 现代客户端校验 SAN，只有 CN 会被拒
+# ⚠️ Windows Git Bash 会把 -subj 里的 /CN=... 当路径转换，命令前加 MSYS_NO_PATHCONV=1
 ```
 
 ### Node.js HTTPS Server
@@ -243,7 +249,7 @@ const fs = require('fs');
 const options = {
   key: fs.readFileSync('key.pem'),
   cert: fs.readFileSync('cert.pem'),
-  // 启用 TLS 1.3
+  // TLS 1.3 默认已启用；minVersion 为可接受的最低版本（默认即 TLSv1.2）
   minVersion: 'TLSv1.2',
   // ALPN 协议（Node.js 会自动处理）
 };
@@ -294,7 +300,7 @@ server.on('stream', (stream, headers) => {
   if (headers[':path'] === '/') {
     // 推送 CSS（在发送 HTML 之前）
     stream.pushStream({ ':path': '/style.css' }, (err, pushStream) => {
-      if (err) { pushStream.destroy(err); return; }
+      if (err) throw err;
       pushStream.respond({
         ':status': 200,
         'content-type': 'text/css',
@@ -304,7 +310,7 @@ server.on('stream', (stream, headers) => {
 
     // 推送 JS
     stream.pushStream({ ':path': '/app.js' }, (err, pushStream) => {
-      if (err) { pushStream.destroy(err); return; }
+      if (err) throw err;
       pushStream.respond({
         ':status': 200,
         'content-type': 'application/javascript',

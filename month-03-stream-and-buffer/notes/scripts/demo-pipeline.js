@@ -179,9 +179,9 @@ async function demoPipelineAbort() {
     },
   });
 
-  // 2 秒后取消
+  // 500ms 后取消
   setTimeout(() => {
-    console.log('\n  2 秒到，发送取消信号...');
+    console.log('\n  500ms 到，发送取消信号...');
     controller.abort();
   }, 500);
 

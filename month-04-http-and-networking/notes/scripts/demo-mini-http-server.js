@@ -231,7 +231,7 @@ router.post('/api/echo', (req, res) => {
   res({
     status: 200,
     headers: { 'Content-Type': contentType },
-    body: req.body,
+    body: Buffer.from(req.body, 'latin1'), // rawData 以 binary(latin1) 累积，需还原为原始字节，否则非 ASCII（如中文）会乱码
   });
 });
 
@@ -313,8 +313,9 @@ function handleRequest(rawData, socket, reqId, clientAddr) {
     });
   } else if (req.method === 'GET') {
     // 尝试静态文件
-    const safePath = path.join(__dirname, 'public', req.url.split('?')[0]);
-    if (safePath.startsWith(path.join(__dirname, 'public'))) {
+    const publicDir = path.join(__dirname, 'public');
+    const safePath = path.join(publicDir, req.url.split('?')[0]);
+    if (safePath.startsWith(publicDir + path.sep)) { // 带分隔符，避免 public-x 这类同前缀目录绕过
       serveStaticFile(safePath, sendResponse);
     } else {
       sendResponse(buildResponse({ status: 403, body: '403 Forbidden' }));

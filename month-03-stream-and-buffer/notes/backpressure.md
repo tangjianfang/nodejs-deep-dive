@@ -19,9 +19,11 @@
 
 | 流类型 | 默认 HWM | 单位 |
 |--------|----------|------|
-| Readable | 16 KiB | 字节 |
-| Writable | 16 KiB | 字节 |
+| Readable / Writable / Transform | 64 KiB（Node.js 22+，非 Windows）；16 KiB（Windows，以及 Node.js 20 及更早） | 字节 |
+| `fs.createReadStream` | 64 KiB | 字节 |
 | objectMode | 16 | 对象个数 |
+
+> 默认值随版本和平台变化：用 `stream.getDefaultHighWaterMark(false)` 查看当前值（Node.js 22 起非 Windows 平台由 16 KiB 提高到 64 KiB），需要时可用 `stream.setDefaultHighWaterMark()` 全局调整。
 
 ```js
 // 创建时指定 HWM
@@ -64,7 +66,18 @@ writeLoop(0);
 
 **关键事件**：
 - `drain`：Writable 缓冲区已清空，可以继续写入
-- `write()` 返回值：`true` = 缓冲区 ≤ HWM，可继续；`false` = 应暂停上游
+- `write()` 返回值：`true` = 缓冲区 < HWM，可继续；`false` = 缓冲区已达到或超过 HWM，应暂停上游
+
+用 async/await 的话，可以用 `once(writable, 'drain')` 代替手写事件回调：
+
+```js
+const { once } = require('node:events');
+
+for (const line of lines) {
+  if (!writable.write(line)) await once(writable, 'drain'); // 背压：等缓冲区排空
+}
+writable.end();
+```
 
 ---
 

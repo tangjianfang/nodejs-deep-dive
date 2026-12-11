@@ -48,7 +48,7 @@ console.log('\n=== 3. AES-256-GCM（对称加密）===');
 
 function encrypt(plaintext, key32) {
   const iv = randomBytes(12);                // 96-bit IV（GCM 推荐）
-  const cipher = createCipheriv('aes-256-gcm', key32, iv);
+  const cipher = createCipheriv('aes-256-gcm', key32, iv, { authTagLength: 16 });
   const enc = Buffer.concat([
     cipher.update(Buffer.from(plaintext, 'utf8')),
     cipher.final(),
@@ -60,10 +60,11 @@ function encrypt(plaintext, key32) {
 
 function decrypt(ciphertextBase64, key32) {
   const buf = Buffer.from(ciphertextBase64, 'base64');
-  const iv  = buf.slice(0, 12);
-  const tag = buf.slice(12, 28);
-  const enc = buf.slice(28);
-  const decipher = createDecipheriv('aes-256-gcm', key32, iv);
+  const iv  = buf.subarray(0, 12);   // buf.slice() 已弃用，用 subarray()
+  const tag = buf.subarray(12, 28);
+  const enc = buf.subarray(28);
+  // 显式 authTagLength：v26 起不声明就用非 128 位标签会直接报错，也能防标签被截短
+  const decipher = createDecipheriv('aes-256-gcm', key32, iv, { authTagLength: 16 });
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(enc), decipher.final()]).toString('utf8');
 }
@@ -113,10 +114,14 @@ console.log('验证篡改消息:', isValid2 ? '⚠️ 有效（不应该）' : '
 
 console.log('\n=== 5. 密码安全存储（scrypt）===');
 
+// OWASP 对 scrypt 的最低配置之一：N=2^17（128 MiB）、r=8、p=1
+// 注意：Node 默认 maxmem 只有 32 MiB，N=2^17 需要约 128 MiB，必须显式调大 maxmem，否则报 memory limit exceeded
+const SCRYPT_PARAMS = { N: 2 ** 17, r: 8, p: 1, maxmem: 256 * 1024 * 1024 };
+
 function hashPassword(password) {
   const salt = randomBytes(16);
-  // scrypt: CPU + 内存密集型，比 bcrypt 更强
-  const derived = scryptSync(password, salt, 64, { N: 16384, r: 8, p: 1 });
+  // scrypt: 内存困难（memory-hard），抗 GPU / ASIC 暴力破解；首选仍是 Argon2id（Node v24.7+ 有 crypto.argon2）
+  const derived = scryptSync(password, salt, 64, SCRYPT_PARAMS);
   return `${salt.toString('hex')}:${derived.toString('hex')}`;
 }
 
@@ -124,11 +129,11 @@ function verifyPassword(password, stored) {
   const [saltHex, hashHex] = stored.split(':');
   const salt = Buffer.from(saltHex, 'hex');
   const hash = Buffer.from(hashHex, 'hex');
-  const derived = scryptSync(password, salt, 64, { N: 16384, r: 8, p: 1 });
+  const derived = scryptSync(password, salt, 64, SCRYPT_PARAMS);
   return timingSafeEqual(hash, derived);
 }
 
-console.log('正在哈希密码（scrypt，耗时约 100ms）...');
+console.log('正在哈希密码（scrypt N=2^17，耗时因机器而异，通常几百毫秒）...');
 const start = Date.now();
 const storedHash = hashPassword('MyP@ssw0rd!');
 console.log(`哈希耗时: ${Date.now() - start}ms`);

@@ -31,5 +31,5 @@ CPU 密集 → Worker Threads
 ## 参考资料
 
 - [Node.js Worker Threads](https://nodejs.org/api/worker_threads.html)
-- [prom-client](https://github.com/siimon/prom-client)
+- [prom-client → @prometheus-io/client](https://github.com/prometheus/client_js)（npm 包已改名）
 - [Node.js perf_hooks](https://nodejs.org/api/perf_hooks.html)

@@ -65,12 +65,13 @@ class CircuitBreaker {
   }
 
   _callWithTimeout(...args) {
-    return Promise.race([
-      this._fn(...args),
-      new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('Call timeout')), this._callTimeout)
-      ),
-    ]);
+    let timer;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Call timeout')), this._callTimeout);
+    });
+    // 调用结束后必须清除定时器，否则每次调用都会留下一个 callTimeout 长的定时器，
+    // 既占资源，也会让进程在演示结束后多挂 callTimeout 毫秒才退出
+    return Promise.race([this._fn(...args), timeout]).finally(() => clearTimeout(timer));
   }
 
   _onSuccess() {

@@ -31,24 +31,25 @@
 
 ```dockerfile
 # ❌ 单阶段：最终镜像包含 devDependencies + 编译工具
-FROM node:20
+FROM node:24
 COPY . .
 RUN npm install && npm run build
 CMD ["node", "dist/index.js"]
-# 镜像大小: ~600MB
+# 基础镜像 node:24 ≈ 390MB（Docker Hub 压缩体积）+ devDeps + 源码
 
 # ✅ 多阶段：精简最终镜像
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 RUN npm ci                      # 全量安装
 RUN npm run build               # 编译
 RUN npm prune --omit=dev        # 删除 devDeps
 
-FROM node:20-alpine AS runtime
+FROM node:24-alpine AS runtime
 USER node                       # 非 root！
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
 CMD ["node", "dist/index.js"]
-# 镜像大小: ~80MB  减少 87%
+# 基础镜像 node:24-alpine ≈ 60MB（压缩）→ 基础层小 ~85%
+# （docker images 显示的是解压后体积，会更大；最终体积 = 基础层 + 生产依赖 + 应用）
 ```
 
 **安全清单：**
@@ -78,6 +79,8 @@ CMD ["node", "dist/index.js"]
 └──────────────────────────────────────────────────────┘
 ```
 
+> 注：kubernetes/ingress-nginx 仓库已于 2026-03 归档（只读）。新项目可评估 Gateway API 或其他 Ingress 控制器。
+
 **关键配置片段：**
 
 ```yaml
@@ -85,7 +88,7 @@ CMD ["node", "dist/index.js"]
 strategy:
   type: RollingUpdate
   rollingUpdate:
-    maxUnavailable: 0   # 始终保持 minReadySeconds 可用
+    maxUnavailable: 0   # 更新过程中可用 Pod 数不低于期望副本数
     maxSurge: 1         # 最多多启动 1 个 Pod
 
 # 资源限制（必须设！否则一个 Pod 吃光所有内存）
@@ -94,7 +97,7 @@ resources:
   limits:   { cpu: "500m", memory: "512Mi" }
 ```
 
-🗣️ **主讲思路**: 强调 `requests` vs `limits` — requests 用于调度决策，limits 防止 OOM
+🗣️ **主讲思路**: 强调 `requests` vs `limits` — requests 用于调度决策；limits 是使用上限（内存超限会被 OOMKill，CPU 超限会被限流）
 
 💻 **Live Demo**: `kubectl get pods -w` 观察滚动更新过程
 
@@ -119,9 +122,13 @@ resources:
 | startup     | 延迟其他 probe | 慢启动应用    |
 
 ```yaml
+startupProbe:
+  httpGet: { path: /healthz, port: 3000 }
+  periodSeconds: 2
+  failureThreshold: 30       # 给应用最多 60s 启动；成功前不执行下面两个 probe
+
 livenessProbe:
   httpGet: { path: /healthz, port: 3000 }
-  initialDelaySeconds: 30   # 给应用启动时间
   periodSeconds: 10
   failureThreshold: 3        # 连续 3 次才重启
 
@@ -169,11 +176,11 @@ process.on('SIGTERM', async () => {
 terminationGracePeriodSeconds: 60  # 给足时间（默认 30s）
 lifecycle:
   preStop:
-    exec:
-      command: ["/bin/sleep", "5"]  # 等 Service 摘流量
+    sleep: { seconds: 5 }   # 等 Service 摘流量（原生 sleep 动作 1.34 GA，不依赖镜像里的 sleep；
+                            # 更早版本用 exec: ["/bin/sleep", "5"]）
 ```
 
-🗣️ **主讲思路**: preStop sleep 5 秒是为了给 kube-proxy 更新 iptables 规则的时间，避免在 SIGTERM 前还有请求进来
+🗣️ **主讲思路**: preStop sleep 5 秒是为了给 EndpointSlice 传播、kube-proxy / Ingress 更新转发规则留时间，避免 SIGTERM 之后还有新请求进来（terminationGracePeriodSeconds 包含 preStop 的耗时）
 
 ---
 

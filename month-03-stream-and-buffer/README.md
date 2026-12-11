@@ -2,7 +2,7 @@
 
 > **学习周期**：第 9 ~ 12 周  
 > **核心主题**：Buffer 内存模型、4 种 Stream 类型、背压机制、Pipeline 工具链  
-> **技术栈**：Node.js Stream API v20+、`stream/promises`、CSV 实战
+> **技术栈**：Node.js Stream API v22+、`stream/promises`、CSV 实战
 
 ---
 

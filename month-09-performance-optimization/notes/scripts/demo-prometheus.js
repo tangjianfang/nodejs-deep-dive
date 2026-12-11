@@ -122,6 +122,8 @@ class Histogram {
 
 const registry = new MetricsRegistry();
 
+// 注意：这里为了简单直接用 URL path 当 label。真实项目里 path 应使用路由模板（/users/:id），
+// 否则 label 取值无限增长（高基数），会撑爆 Prometheus 的内存和存储。
 const httpRequests = registry.counter(
   'http_requests_total',
   'Total number of HTTP requests',

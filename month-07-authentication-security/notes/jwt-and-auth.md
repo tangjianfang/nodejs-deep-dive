@@ -18,7 +18,7 @@ Payload（Base64URL，非加密！）:
     "role": "admin",        ← 自定义 claim
     "iat": 1700000000,      ← 签发时间
     "exp": 1700003600,      ← 过期时间（1小时后）
-    "iss": "auth.myapp.com" ← 签发方
+    "iss": "auth.myapp.com", ← 签发方
     "aud": "api.myapp.com"  ← 受众
   }
 
@@ -40,7 +40,12 @@ Signature:
 | 性能 | 快 | 稍慢（RSA 运算）|
 | JWKS 端点 | 不适用 | ✅ 支持公钥分发 |
 
-**微服务架构首选 RS256**：API 服务只需公钥验证，无法伪造 token。
+**微服务架构首选非对称签名（如 RS256）**：API 服务只需公钥验证，无法伪造 token。
+
+> 新系统也可以选 ES256 / EdDSA（签名更短、更快）；RS256 兼容性最好，依然是最常见的选择。
+> 库方面：`jose`（当前 v6，基于 Web Crypto，支持 ES256 / EdDSA，`createRemoteJWKSet` 可直接按 JWKS 验证）
+> 与 `jsonwebtoken`（v9.x）都在维护，新项目建议优先看 `jose`。
+> 完整的实现与验证清单见 RFC 8725（JWT 最佳实践）。
 
 ---
 
@@ -54,8 +59,12 @@ Signature:
 // 然后去掉 signature
 // 如果服务器接受 alg: none → 任何 payload 都有效！
 
-// 防御: 显式指定允许的算法
-jwt.verify(token, secret, { algorithms: ['RS256'] }); // 不允许 'none'
+// 防御: 显式指定允许的算法，并同时校验 iss / aud（RFC 8725 §3.1、§3.8、§3.9）
+jwt.verify(token, publicKey, {
+  algorithms: ['RS256'],            // 不允许 'none'，也不允许 HS256
+  issuer: 'auth.myapp.com',
+  audience: 'api.myapp.com',
+});
 ```
 
 ### 3.2 算法混淆攻击
@@ -101,6 +110,11 @@ API 调用:
 撤销 Refresh Token（退出登录）:
   将 refreshToken 加入黑名单（Redis SET）
   或使用数据库标记 invalidated = true
+
+Refresh Token 轮转 + 重用检测（RFC 9700 §4.14）:
+  每次刷新都颁发新 RT，旧 RT 立刻作废
+  若发现已作废的旧 RT 又被拿来用 → 视为被盗，作废该用户这一整条 RT 链（token family）
+  服务端只存 RT 的哈希（SHA-256 即可，RT 本身是高熵随机串），不存明文
 ```
 
 ---

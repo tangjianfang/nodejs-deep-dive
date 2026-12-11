@@ -88,6 +88,9 @@ function verifyJwt(token, pubKey, options = {}) {
     throw new Error('Token not yet valid');
   }
 
+  // 6. 生产环境还必须校验 iss（签发方）和 aud（受众），见 RFC 8725 §3.8–3.9；
+  //    此 demo 为突出签名与算法白名单，省略
+
   return payload;
 }
 

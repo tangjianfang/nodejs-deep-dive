@@ -13,7 +13,8 @@ function formatMB(bytes) { return (bytes / 1024 / 1024).toFixed(1) + ' MB'; }
 
 function printMemory(label) {
   const m = process.memoryUsage();
-  console.log(`[${label}] heap: ${formatMB(m.heapUsed)} / ${formatMB(m.heapTotal)}, rss: ${formatMB(m.rss)}`);
+  // arrayBuffers：Buffer / ArrayBuffer 的堆外内存，不计入 heapUsed
+  console.log(`[${label}] heap: ${formatMB(m.heapUsed)} / ${formatMB(m.heapTotal)}, arrayBuffers: ${formatMB(m.arrayBuffers)}, rss: ${formatMB(m.rss)}`);
 }
 
 // ─── 泄漏 1：全局无界缓存 ──────────────────────────────────────────────────────
@@ -70,51 +71,63 @@ async function leakEventListeners() {
 
   // ✅ 修复：使用 once 或手动移除
   const goodEmitter = new EventEmitter();
+  goodEmitter.setMaxListeners(200); // 同上：仅为演示 100 个并发监听器时不打印警告
   function goodRequestHandler(requestId) {
     const handler = (data) => { /* 处理 */ };
-    goodEmitter.once('data', handler); // 自动移除
+    goodEmitter.once('data', handler); // 触发一次后自动移除
     // 或: setTimeout(() => goodEmitter.off('data', handler), 30000);
   }
 
   for (let i = 0; i < 100; i++) goodRequestHandler(i);
-  await sleep(10); // 触发 once 清理
-  console.log(`✅ 监听器数量（once）: ${goodEmitter.listenerCount('data')} (使用后自动清理)`);
+  console.log(`  once 监听器（触发前）: ${goodEmitter.listenerCount('data')}`);
+  goodEmitter.emit('data', {}); // once 监听器只有被触发后才会移除；从未触发的 once 同样会堆积
+  console.log(`✅ 监听器数量（once，触发后）: ${goodEmitter.listenerCount('data')} (使用后自动清理)`);
 }
 
 // ─── 泄漏 3：闭包持有大对象 ───────────────────────────────────────────────────
 
 async function leakClosure() {
   console.log('\n=== 泄漏 3：闭包意外持有大对象 ===');
+  const gc = async () => { if (global.gc) { global.gc(); await sleep(100); } };
+  if (!global.gc) console.log('（未加 --expose-gc：数字含尚未回收的垃圾，仅供参考）');
+  await gc();
   printMemory('初始');
 
   const handlers = [];
 
-  // ❌ bigData 被所有 handler 的闭包引用，无法被 GC
+  // ❌ V8 里同一作用域的闭包共享同一个 context 对象。
+  //    handler 自己没用 bigData，但 debugInfo 引用了它 → bigData 进入共享 context，
+  //    只要 handler 还活着，bigData 就无法被 GC。
+  //    （若没有任何闭包引用 bigData，V8 根本不会把它放进 context，也就不会泄漏）
   function createLeakingHandler() {
     const bigData = Buffer.alloc(1024 * 1024).fill(42); // 1 MB
+    const debugInfo = () => bigData.length;             // 另一个闭包引用了 bigData
     return function handler(req) {
-      // 实际上不需要 bigData，但闭包仍然持有它！
-      return req.id;
+      return req.id; // 实际上不需要 bigData，但共享 context 仍然持有它
     };
   }
 
   for (let i = 0; i < 20; i++) handlers.push(createLeakingHandler());
-  printMemory('20 个泄漏处理器后（约 20MB）');
+  await gc();
+  printMemory('20 个泄漏处理器后（GC 后 arrayBuffers 仍约 +20MB）');
 
-  // ✅ 修复：不在闭包中引用不需要的大对象
+  // 清理泄漏的 handlers
+  handlers.length = 0;
+  await gc();
+  printMemory('清理后');
+
+  // ✅ 修复：闭包里只保留需要的值，大对象在函数返回后即可被 GC
   const goodHandlers = [];
   function createGoodHandler() {
-    // bigData 在函数执行完后可被 GC（没有被闭包捕获）
     const id = Buffer.alloc(1024 * 1024).fill(42)[0]; // 只保留需要的值
     return function handler(req) {
       return req.id + id;
     };
   }
 
-  // 清理泄漏的 handlers
-  handlers.length = 0;
-  if (global.gc) { global.gc(); await sleep(100); }
-  printMemory('清理后');
+  for (let i = 0; i < 20; i++) goodHandlers.push(createGoodHandler());
+  await gc();
+  printMemory('20 个修复版处理器后（GC 后 arrayBuffers 不增长）');
 }
 
 // ─── 泄漏 4：未清理的 Timer/Interval ─────────────────────────────────────────

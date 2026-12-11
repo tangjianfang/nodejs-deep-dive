@@ -81,9 +81,10 @@ const server = http.createServer(async (req, res) => {
 
 // ─── 优雅关机逻辑 ──────────────────────────────────────────────────────────────
 
-async function gracefulShutdown(signal) {
+async function gracefulShutdown(signal, exitCode = 0) {
   if (isShuttingDown) return;
   isShuttingDown = true;
+  startForceExitTimer(); // 任何触发源（信号 / 异常）都要有兜底的强制退出
 
   console.log(`\n[${signal}] 收到关机信号，开始优雅关机...`);
   console.log(`当前活跃请求数: ${tracker.count}`);
@@ -106,7 +107,7 @@ async function gracefulShutdown(signal) {
 
   // 步骤 4: 退出
   console.log('✅ 优雅关机完成');
-  process.exit(0);
+  process.exit(exitCode);
 }
 
 // 超时强制退出（防止无限等待）
@@ -119,24 +120,22 @@ function startForceExitTimer() {
 }
 
 process.on('SIGTERM', () => {
-  startForceExitTimer();
   gracefulShutdown('SIGTERM');
 });
 
 process.on('SIGINT', () => {
-  startForceExitTimer();
   gracefulShutdown('SIGINT');
 });
 
-// 未捕获的错误
+// 未捕获的错误：仍然尽量优雅收尾，但必须以非 0 退出码结束，让 K8s / 进程管理器知道是异常退出
 process.on('uncaughtException', (err) => {
   console.error('未捕获异常:', err);
-  gracefulShutdown('uncaughtException');
+  gracefulShutdown('uncaughtException', 1);
 });
 
 process.on('unhandledRejection', (reason) => {
   console.error('未处理的 Promise 拒绝:', reason);
-  gracefulShutdown('unhandledRejection');
+  gracefulShutdown('unhandledRejection', 1);
 });
 
 // ─── 启动 ──────────────────────────────────────────────────────────────────────
@@ -151,16 +150,16 @@ server.listen(3010, () => {
   console.log('  2. 立即按 Ctrl+C');
   console.log('  3. 观察服务器等待 /slow 请求完成后才退出');
 
-  // 演示模式：30 秒后自动发送 SIGTERM
+  // 演示模式（DEMO_MODE=1）：2 秒后发慢请求，再过 1 秒自动触发 SIGTERM
   if (process.env.DEMO_MODE) {
-    console.log('\n[DEMO] 5 秒后自动发送慢请求，然后触发关机...');
+    console.log('\n[DEMO] 2 秒后自动发送慢请求，再过 1 秒触发关机...');
     setTimeout(async () => {
       // 发送慢请求
       http.get('http://localhost:3010/slow').on('response', res => {
         console.log(`慢请求响应: ${res.statusCode}`);
       });
 
-      // 2 秒后发送 SIGTERM（慢请求还在执行中）
+      // 1 秒后发送 SIGTERM（慢请求还在执行中）
       await sleep(1000);
       console.log('\n[DEMO] 发送 SIGTERM 信号...');
       process.emit('SIGTERM');

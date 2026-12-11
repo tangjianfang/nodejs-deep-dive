@@ -14,7 +14,9 @@
  * 测试:
  *   curl -k --http2 https://localhost:8443/
  *   curl -k --http2 https://localhost:8443/push-demo
- *   curl -k --http2-prior-knowledge https://localhost:8444/  (cleartext h2c)
+ *
+ * 注意：Chrome 等主流浏览器已移除 Server Push，/push-demo 在浏览器里看不到 "Push" 效果；
+ *       本 demo 仅用于演示 Node.js http2 的 pushStream API。
  */
 
 const http2 = require('http2');
@@ -58,7 +60,8 @@ function startH2Server() {
     settings: {
       // HTTP/2 SETTINGS 帧参数
       headerTableSize: 65536,          // HPACK 动态表大小
-      enablePush: true,                // 允许 Server Push
+      // 注意：不要在服务端设置 enablePush: true —— 它是客户端的 SETTINGS，RFC 9113 §6.5.2 规定服务端
+      // 不得把它设为 1，否则客户端（含 Node http2 客户端）会以 PROTOCOL_ERROR 断开连接
       initialWindowSize: 65535,        // 初始流量控制窗口
       maxFrameSize: 16384,             // 最大帧大小
       maxConcurrentStreams: 100,        // 最大并发流数量
@@ -234,7 +237,7 @@ function handlePushDemo(req, res) {
 <body>
   <h1>🚀 HTTP/2 Server Push Demo</h1>
   <p id="status">加载中...</p>
-  <p>打开 DevTools Network 面板，观察 CSS 和 JS 的请求发起方是 "Push" 而非 "Other"。</p>
+  <p>注：主流浏览器已不再接收 Server Push，CSS/JS 会走普通请求；推送效果可用 Node http2 客户端监听 'stream' 事件观察。</p>
   <p>Stream IDs: HTML=1, CSS=2 (pushed), JS=4 (pushed)</p>
   <script src="/app.js"></script>
 </body>
@@ -342,7 +345,7 @@ function printHpackDemo() {
     ':path': '/api/users',
     ':scheme': 'https',
     ':authority': 'api.example.com',
-    'user-agent': 'Node.js/20.0',
+    'user-agent': 'Node.js/24.0',
     'accept': 'application/json',
     'authorization': 'Bearer eyJhbGc...',
     'x-request-id': 'abc123',
@@ -353,7 +356,7 @@ function printHpackDemo() {
     ':path': '/api/products',   // 新路径
     ':scheme': 'https',         // 与请求1相同 → 使用动态表索引
     ':authority': 'api.example.com', // 与请求1相同
-    'user-agent': 'Node.js/20.0',    // 与请求1相同
+    'user-agent': 'Node.js/24.0',    // 与请求1相同
     'accept': 'application/json',    // 与请求1相同
     'authorization': 'Bearer eyJhbGc...', // 与请求1相同→索引
     'x-request-id': 'def456',   // 不同值

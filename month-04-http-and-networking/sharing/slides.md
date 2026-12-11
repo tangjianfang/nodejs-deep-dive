@@ -8,7 +8,7 @@
 
 ## Slide 1 · 开场
 
-### HTTP 版본 时间线
+### HTTP 版本时间线
 
 ```
 1991 ──── HTTP/0.9 ──────────── 只有 GET，只返回 HTML
@@ -182,7 +182,7 @@ res.setHeader('Keep-Alive', 'timeout=5, max=100');
 ---
 
 🗣️ **Speaker Notes:**  
-让大家思考：为什么 HTTP/1.1 25年后才被 HTTP/2 取代？  
+让大家思考：为什么 HTTP/1.1 近 20 年（1997 → 2015）后才迎来 HTTP/2？  
 因为它"够用"——keep-alive + 并发连接 + CDN 覆盖了大多数场景。  
 但随着页面资源增多（现代页面平均 100+ 资源），队头阻塞的代价越来越明显。
 
@@ -203,7 +203,7 @@ res.setHeader('Keep-Alive', 'timeout=5, max=100');
 
 痛点3: 客户端必须先请求才能收到资源
   HTTP/2解法: Server Push
-  服务端预测并主动推送资源
+  服务端预测并主动推送资源（实践中已被浏览器弃用，现多用 103 Early Hints / preload）
 ```
 
 ### 帧结构对比
@@ -259,12 +259,11 @@ Client                          Server
 ---
 
 🗣️ **Speaker Notes:**  
-打开 Chrome DevTools，访问 /push-demo，在 Network 面板中：  
+先说明：Chrome 已移除 Server Push 支持（2022），浏览器里看不到 "Push" 的效果，生产中用 103 Early Hints / preload 替代。  
+打开 Chrome DevTools 访问 /push-demo 仍可观察：  
 1. 只有 1 个 TCP 连接（Protocol 列全是 h2）  
-2. CSS 和 JS 的 Initiator 是 "Push" 而非 "Other"  
-3. 它们的时间线显示几乎与 HTML 同时开始  
-注意：Chrome 已移除 Server Push 支持（2022），用 103 Early Hints 替代。  
-但 curl 和 Node.js 客户端仍然支持。
+2. CSS 和 JS 照常作为普通请求加载  
+要看到推送本身，用 Node.js http2 客户端监听 'stream' 事件（会收到 /style.css、/app.js 两个推送流）。
 
 ---
 
@@ -514,6 +513,7 @@ Level 2 (进阶):
   [ ] 生成自签名证书，运行 HTTP/2 demo
   [ ] 用 Wireshark 抓包分析 HTTP/1.1 vs HTTP/2 帧结构
   [ ] 为 demo-websocket.js 添加房间（room）功能
+  [ ] 运行 demo-sse.js（8 个带断言的场景），读懂 Last-Event-ID 补发与优雅关闭
 
 Level 3 (挑战):
   [ ] 实现 WebSocket 消息压缩（permessage-deflate 扩展）
@@ -531,10 +531,42 @@ Session 录像和 slides 会放在 GitHub。
 
 ---
 
+## 附录 · SSE：HTTPS 发命令 + 事件回推
+
+### 一个常见形态：两条通道
+
+```
+网页 ──HTTPS  POST /commands  → 202 Accepted + commandId──▶ 服务端   （命令通道）
+网页 ◀──SSE   GET  /events    id / event / data，断线凭 Last-Event-ID 续传── 服务端   （事件通道）
+```
+
+### 三个必须知道的事实
+- **6 连接上限**：HTTP/1.1 下浏览器对每个域名最多 6 条连接（MDN：Chrome / Firefox 都是 "Won't fix"），开几个标签页就占满；HTTP/2 over TLS 下流数量由双方协商（默认 100）。这是事件通道要跑在 HTTPS 上的实际理由之一
+- **`server.close()` 不会结束 SSE 长连接**：优雅关闭要先 `res.end()` 所有事件流，再关服务器
+- **反向代理默认缓冲响应**：nginx 要 `proxy_buffering off`（或上游返回 `X-Accel-Buffering: no`）；心跳间隔必须小于 `proxy_read_timeout`（默认 60s）
+
+### Live Demo
+
+```bash
+node demo-sse.js                                # 8 个带断言的场景，零依赖
+node --experimental-eventsource demo-sse.js     # 额外用原生 EventSource 验证自动重连
+```
+
+```
+HTTP/1.1：8 个 SSE 请求，只有 6 个连上，服务端 TCP 连接数 = 6
+HTTP/2  ：8 条 SSE 流共用 1 条 TLS 连接（ALPN=h2），事件全部送达
+```
+
+> 完整笔记：`notes/sse.md`（协议规则、重连语义、Node 实现要点、安全、横向扩展）
+
+---
+
 *📌 参考资料*  
-- [RFC 7230-7235](https://tools.ietf.org/html/rfc7230) — HTTP/1.1 规范  
-- [RFC 7540](https://tools.ietf.org/html/rfc7540) — HTTP/2 规范  
+- [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110) / [RFC 9112](https://www.rfc-editor.org/rfc/rfc9112) — HTTP 语义 / HTTP/1.1 规范（取代 RFC 7230-7235）  
+- [RFC 9113](https://www.rfc-editor.org/rfc/rfc9113) — HTTP/2 规范（取代 RFC 7540）  
+- [RFC 9114](https://www.rfc-editor.org/rfc/rfc9114) — HTTP/3 规范  
 - [RFC 6455](https://tools.ietf.org/html/rfc6455) — WebSocket 规范  
 - [RFC 7541](https://tools.ietf.org/html/rfc7541) — HPACK 规范  
+- [WHATWG HTML: Server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html) — SSE 规范  
 - [Node.js http2 文档](https://nodejs.org/api/http2.html)  
 - [High Performance Browser Networking](https://hpbn.co/) — Ilya Grigorik 著（强烈推荐！）

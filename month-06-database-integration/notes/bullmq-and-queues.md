@@ -1,5 +1,7 @@
 # BullMQ 与消息队列深度解析
 
+> 📌 版本说明（2026-12）：BullMQ 当前为 v6（2026-07 发布，npm latest 6.7.x）。v6 的主要变化：`ioredis` 变为**可选 peer 依赖**，需自行安装（也可用 node-redis 等适配器）；旧的 `repeat` 选项与 `job.discard()` 已移除，分别改用 Job Schedulers 与 `UnrecoverableError`；新增 PostgreSQL 后端。本文示例已按 v6 编写。
+
 ## 1. 为什么需要消息队列？
 
 ```
@@ -28,8 +30,9 @@
   │ queue.add('send-email', { to: 'user@example.com' })
   ▼
 Redis（存储 job 数据）
-  ├── bull:emailQueue:waiting   ← 等待队列（List）
-  ├── bull:emailQueue:active    ← 处理中（Hash）
+  ├── bull:emailQueue:wait      ← 等待队列（List）
+  ├── bull:emailQueue:prioritized ← 带优先级的等待任务
+  ├── bull:emailQueue:active    ← 处理中
   ├── bull:emailQueue:completed ← 已完成（ZSet，按完成时间）
   ├── bull:emailQueue:failed    ← 失败（ZSet）
   └── bull:emailQueue:delayed   ← 延迟队列（ZSet，按执行时间）
@@ -46,12 +49,12 @@ QueueEvents（事件监听）
 ## 3. 安装与基本用法
 
 ```bash
-npm install bullmq ioredis
+npm install bullmq ioredis   # v6 起 ioredis 不再随 bullmq 自动安装
 ```
 
 ```javascript
 // npm install bullmq ioredis
-const { Queue, Worker, QueueEvents, FlowProducer } = require('bullmq');
+const { Queue, Worker, QueueEvents, FlowProducer, UnrecoverableError } = require('bullmq');
 const IORedis = require('ioredis');
 
 const connection = new IORedis({ host: 'localhost', port: 6379, maxRetriesPerRequest: null });
@@ -72,14 +75,16 @@ await emailQueue.add('send-reminder', { to: 'bob@example.com' }, {
   delay: 5000,
 });
 
-// 定时执行（cron）
-await emailQueue.add('daily-report', {}, {
-  repeat: { pattern: '0 9 * * *' }, // 每天 9:00
-});
+// 定时执行（cron）：用 Job Scheduler（v5.16+ 引入；v6 已移除旧的 repeat 选项）
+await emailQueue.upsertJobScheduler(
+  'daily-report',                      // scheduler id：重复调用即更新配置（幂等）
+  { pattern: '0 9 * * *' },            // 每天 9:00
+  { name: 'daily-report', data: {} },  // 每次产出的 job 模板
+);
 
-// 优先级（0最低，数字越大优先级越高）
-await emailQueue.add('urgent-alert', { message: 'Server down!' }, { 
-  priority: 10
+// 优先级：取值 1 ~ 2,097,151，数字越小优先级越高；不设 priority 的 job 优先级最高
+await emailQueue.add('urgent-alert', { message: 'Server down!' }, {
+  priority: 1
 });
 
 // 批量添加
@@ -164,10 +169,10 @@ emailWorker.on('progress', (job, progress) => {
 
 ```javascript
 await emailQueue.add('send-email', { to: 'user@example.com' }, {
-  attempts: 5,                  // 最大重试 5 次
+  attempts: 5,                  // 总尝试次数 5（首次 + 最多 4 次重试）
   backoff: {
     type: 'exponential',        // 指数退避
-    delay: 1000,                // 初始延迟 1s，之后 2s, 4s, 8s, 16s
+    delay: 1000,                // 延迟 = 2^(已尝试次数-1) × 1s：4 次重试依次等待 1s、2s、4s、8s
   },
   // 或者固定间隔
   backoff: {
@@ -184,13 +189,13 @@ async function processJob(job) {
     await callExternalAPI(job.data);
   } catch (err) {
     if (err.code === 'RATE_LIMIT') {
-      // 延迟重试（告诉 BullMQ 何时重试）
-      throw new Error('Rate limited');
+      // 让队列整体暂停一段时间再继续，并把当前 job 放回等待队列（BullMQ「Rate limiting」）
+      await emailWorker.rateLimit(60_000);
+      throw Worker.RateLimitError();
     }
     if (err.code === 'INVALID_EMAIL') {
       // 不应该重试，直接失败
-      await job.discard(); // 立即标记为失败，不再重试
-      throw err;
+      throw new UnrecoverableError(err.message); // 立即标记为失败，不再重试（v6 已移除 job.discard()）
     }
     throw err; // 其他错误：按策略重试
   }

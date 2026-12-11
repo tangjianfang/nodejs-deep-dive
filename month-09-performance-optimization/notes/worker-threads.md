@@ -6,7 +6,8 @@
 单线程（默认）:
   Main Thread ─── Event Loop ─── V8 ─── libuv
                       │
-                      └── I/O（异步，交给 libuv 线程池）
+                      ├── 网络 I/O（epoll / kqueue / IOCP，不占线程池）
+                      └── fs / dns.lookup / crypto / zlib 的异步 API（交给 libuv 线程池，默认 4 线程）
 
 Worker Threads（CPU 密集型）:
   Main Thread ─┬─ Worker 1 ─ V8 (独立堆)
@@ -23,8 +24,9 @@ Worker Threads（CPU 密集型）:
 | 场景 | 推荐方案 |
 |------|---------|
 | 图片/视频处理 | Worker Thread |
-| 密码学计算 | Worker Thread |
-| JSON 大文件解析 | Worker Thread |
+| 自定义的密集计算（JS 实现的加密 / 压缩 / 校验等）| Worker Thread |
+| 内置 crypto 的 pbkdf2 / scrypt / argon2 / randomBytes | 用异步版本即可（已在 libuv 线程池执行；`*Sync` 版本才会阻塞）|
+| JSON 大文件解析 | Worker Thread（注意 postMessage 结构化克隆本身的拷贝开销）|
 | 机器学习推理 | Worker Thread |
 | 文件 I/O | 默认即可（libuv 线程池）|
 | HTTP 请求 | 默认即可（非阻塞）|
@@ -53,6 +55,10 @@ if (isMainThread) {
 }
 ```
 
+> 线程之间想直接对话（不经过主线程转发），可用 `worker_threads.postMessageToThread(threadId, value)`
+> （v22.5+ / v20.19+，目前稳定性为 1.1 Active development，仅作了解）；
+> 需要广播可用 `BroadcastChannel`。
+
 ---
 
 ## 4. Worker Pool 模式
@@ -62,30 +68,36 @@ const { Worker } = require('worker_threads');
 const os = require('os');
 
 class WorkerPool {
-  constructor(workerFile, poolSize = os.cpus().length) {
+  // os.availableParallelism()（v18.14+）是官方给出的"默认并行度"估计，推荐用它代替 os.cpus().length
+  constructor(workerFile, poolSize = os.availableParallelism()) {
+    this._workerFile = workerFile;
     this._workers = [];
     this._queue = [];
     this._available = [];
 
-    for (let i = 0; i < poolSize; i++) {
-      const worker = new Worker(workerFile);
-      worker.on('message', (result) => {
-        const { resolve } = worker._currentTask;
-        worker._currentTask = null;
-        this._available.push(worker);
-        resolve(result);
-        this._runNext();
-      });
-      worker.on('error', (err) => {
-        const { reject } = worker._currentTask;
-        worker._currentTask = null;
-        this._available.push(worker);
-        reject(err);
-        this._runNext();
-      });
-      this._workers.push(worker);
+    for (let i = 0; i < poolSize; i++) this._spawn();
+  }
+
+  _spawn() {
+    const worker = new Worker(this._workerFile);
+    worker.on('message', (result) => {
+      const { resolve } = worker._currentTask;
+      worker._currentTask = null;
       this._available.push(worker);
-    }
+      resolve(result);
+      this._runNext();
+    });
+    worker.on('error', (err) => {
+      // 'error' 表示 Worker 里抛出了未捕获异常，该 Worker 已经终止，不能再放回池里
+      const task = worker._currentTask;
+      worker._currentTask = null;
+      this._workers = this._workers.filter(w => w !== worker);
+      if (task) task.reject(err);
+      this._spawn();       // 补一个新 Worker，保持池大小
+      this._runNext();
+    });
+    this._workers.push(worker);
+    this._available.push(worker);
   }
 
   run(data) {
@@ -124,8 +136,10 @@ Atomics.load(sharedArray, 0);        // 原子读
 Atomics.store(sharedArray, 0, 100); // 原子写
 
 // 等待/通知（类似 mutex）
-Atomics.wait(sharedArray, 0, 0);     // 等待 [0] 不等于 0
+Atomics.wait(sharedArray, 0, 0);     // 若 [0] 当前等于 0 就阻塞，直到被 notify 唤醒（或超时）
 Atomics.notify(sharedArray, 0, 1);   // 通知一个等待的线程
+// ⚠️ Atomics.wait 会阻塞当前线程：放在 Worker 里用；主线程用它会冻结事件循环，
+//    主线程请改用非阻塞的 Atomics.waitAsync()（返回 Promise）
 ```
 
 ---

@@ -144,6 +144,8 @@ JS 源码
 
 这就是“越跑越快”与“偶尔突然慢一下”的来源。
 
+> 补充（现代 V8 的分层）：真实管线不止“解释 + 优化”两层，而是 **Ignition（字节码解释器）→ Sparkplug（基线编译）→ Maglev（中层优化编译）→ TurboFan（顶层优化编译）**。Node.js 24（V8 13.6）里 `--maglev` 默认开启。层数变多只会让“预热曲线”更平滑，上面的结论（稳定 → 快；形状/类型漂移 → deopt）不变。想亲眼看分层与去优化：`node --trace-opt --trace-deopt demo.js`；想看 IC 状态迁移：`node --log-ic demo.js`（旧的 `--trace-ic` 已不存在）。
+
 ---
 
 ## 3. JIT：热点、反馈、优化与去优化

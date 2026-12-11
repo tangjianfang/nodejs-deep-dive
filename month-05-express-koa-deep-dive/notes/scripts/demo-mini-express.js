@@ -13,7 +13,6 @@
  */
 
 const http = require('http');
-const url = require('url');
 
 // ─── Layer（路由层）─────────────────────────────────────────────────────────────
 
@@ -171,9 +170,9 @@ class Application {
    * 增强 req 和 res 对象
    */
   _initRequest(req) {
-    const parsed = url.parse(req.url, true);
+    const parsed = new URL(req.url, 'http://localhost'); // url.parse() 已弃用（DEP0169），改用 WHATWG URL
     req.path = parsed.pathname;
-    req.query = parsed.query;
+    req.query = Object.fromEntries(parsed.searchParams); // 同名参数只保留最后一个
     req.params = {};
     
     // 解析 body（简化版，只处理 JSON）
@@ -185,7 +184,7 @@ class Application {
         if (ct.includes('application/json') && body) {
           try { req.body = JSON.parse(body); } catch (_) {}
         } else if (ct.includes('urlencoded') && body) {
-          req.body = Object.fromEntries(new url.URLSearchParams(body));
+          req.body = Object.fromEntries(new URLSearchParams(body));
         }
         resolve();
       });

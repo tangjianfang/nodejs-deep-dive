@@ -1,65 +1,95 @@
+<a id="top"></a>
+
 # 📍 Node.js 深入学习路线图
 
-> 技术栈锁定：Node.js v20+ · NestJS · PostgreSQL + MongoDB + Redis · REST + gRPC + MQ · Docker + K8s + CI/CD
-> 当前日期：2026-03-03 | 状态图例：⬜ 未开始 · 🟡 进行中 · ✅ 已完成
+> 技术栈锁定：Node.js v22+（示例基线 v24 LTS，当前 Active LTS 为 v26；v20 已于 2026-04-30 EOL） · NestJS · PostgreSQL + MongoDB + Redis · REST + gRPC + MQ · Docker + K8s + CI/CD
+> 当前日期：2026-12-11 | 状态图例：⬜ 未开始 · 🟡 进行中 · ✅ 已完成
 
 ---
 
-## 快速导航
+## 🧭 阅读指引
+
+| 阅读模式 | 适用场景 | 建议路径 |
+|---|---|---|
+| 速览模式（10 分钟） | 快速了解全貌 | 阶段导航 → 对应月份「本月目标」 |
+| 系统学习（30-60 分钟） | 按计划推进学习 | 月份导航 → 核心知识点 → 实践任务 → 完成标准 |
+| 查漏补缺（按问题定位） | 针对薄弱点复盘 | 月份导航直达节点 → 推荐资源 |
+
+> 建议：先纵向按阶段阅读，再横向按月份执行任务；每完成一个月，回到目录进入下一个节点。
+
+---
+
+<a id="toc"></a>
+## 📚 文档目录（可跳转）
+
+> 说明：以下目录使用显式锚点，支持从目录直接跳转到对应阶段与月份节点。
+
+### 阶段导航
+
+- [第一阶段：夯实底层 (M01–M03)](#stage-1)
+- [第二阶段：Web 开发进阶 (M04–M06)](#stage-2)
+- [第三阶段：企业级能力 (M07–M09)](#stage-3)
+- [第四阶段：架构与实战 (M10–M12)](#stage-4)
+
+### 月份导航
 
 | 月份 | 主题 | 阶段 | 状态 |
 |------|------|------|------|
-| [M01](#m01--nodejs-核心基础与底层原理) | Node.js 核心基础与底层原理 | 夯实底层 | ✅ |
-| [M02](#m02--异步编程深入) | 异步编程深入 | 夯实底层 | ✅ |
-| [M03](#m03--stream-与-buffer-深入) | Stream 与 Buffer 深入 | 夯实底层 | ✅ |
-| [M04](#m04--httphttps-与网络编程) | HTTP/HTTPS 与网络编程 | Web 进阶 | ✅ |
-| [M05](#m05--web-框架深入-nestjs--expresskoafastify-对比) | Web 框架深入 (NestJS + 对比) | Web 进阶 | ✅ |
-| [M06](#m06--数据库集成与-orm) | 数据库集成与 ORM | Web 进阶 | ✅ |
-| [M07](#m07--认证授权与安全) | 认证授权与安全 | 企业级能力 | ✅ |
-| [M08](#m08--测试与调试) | 测试与调试 | 企业级能力 | ✅ |
-| [M09](#m09--性能优化与监控) | 性能优化与监控 | 企业级能力 | ✅ |
-| [M10](#m10--微服务架构) | 微服务架构 | 架构与实战 | ✅ |
-| [M11](#m11--devops-与部署) | DevOps 与部署 | 架构与实战 | ✅ |
-| [M12](#m12--综合项目实战) | 综合项目实战 | 架构与实战 | ✅ |
+| [M01](#m01) | Node.js 核心基础与底层原理 | 夯实底层 | ✅ |
+| [M02](#m02) | 异步编程深入 | 夯实底层 | ✅ |
+| [M03](#m03) | Stream 与 Buffer 深入 | 夯实底层 | ✅ |
+| [M04](#m04) | HTTP/HTTPS 与网络编程 | Web 进阶 | ✅ |
+| [M05](#m05) | Web 框架深入 (NestJS + 对比) | Web 进阶 | ✅ |
+| [M06](#m06) | 数据库集成与 ORM | Web 进阶 | ✅ |
+| [M07](#m07) | 认证授权与安全 | 企业级能力 | ✅ |
+| [M08](#m08) | 测试与调试 | 企业级能力 | ✅ |
+| [M09](#m09) | 性能优化与监控 | 企业级能力 | ✅ |
+| [M10](#m10) | 微服务架构 | 架构与实战 | ✅ |
+| [M11](#m11) | DevOps 与部署 | 架构与实战 | ✅ |
+| [M12](#m12) | 综合项目实战 | 架构与实战 | ✅ |
 
 ---
 
 ## ══════════════════════════════════════
+<a id="stage-1"></a>
 ## 第一阶段：夯实底层 (M01–M03)
 ## ══════════════════════════════════════
 
 ---
 
+<a id="m01"></a>
 ## M01 — Node.js 核心基础与底层原理
+
+[⬆️ 返回目录](#toc) · [🔝 返回顶部](#top)
 
 ### 🎯 本月目标
 
 - 分析 V8 引擎的 JIT 编译流程、隐藏类与内联缓存机制，理解代码性能差异的根源
 - 剖析 libuv 架构，绘制事件循环六阶段时序图，能准确预测异步代码执行顺序
 - 实现一个兼容 CommonJS 规范的 `require()` 函数，理解模块解析算法与循环依赖处理
-- 掌握 Node.js v20+ 新特性（原生测试、权限模型、ESM 成熟度），对比旧版本差异
+- 掌握 Node.js v22–v26 新特性（`require(esm)`、原生 TypeScript、权限模型、`node:test` 等），对比旧版本差异
 - 建立 Node.js 整体架构认知：V8 + libuv + Node Bindings + JS 层的协作关系
 
 ### 📚 核心知识点
 
 #### 1. V8 引擎原理
-- Ignition 解释器 → TurboFan JIT 编译器的分层编译流程
+- Ignition 解释器 → Sparkplug / Maglev → TurboFan JIT 编译器的分层编译流程
 - 隐藏类（Hidden Class）与形状（Shape）：属性添加顺序对性能的影响
 - 内联缓存（Inline Cache）：单态、多态、超多态的性能差异
 - 垃圾回收：新生代（Scavenge）与老生代（Mark-Sweep/Mark-Compact）
-- 使用 `--print-opt-code`、`--trace-ic` 标志分析 V8 优化行为
+- 使用 `--print-opt-code`、`--log-ic` 标志分析 V8 优化行为（`--trace-ic` 已不存在）
 
 #### 2. libuv 与事件循环
 - libuv 的六个核心阶段：timers → pending callbacks → idle/prepare → poll → check → close callbacks
 - Reactor 模式：I/O 多路复用（epoll/kqueue/IOCP）的平台差异
-- `process.nextTick` 与 `queueMicrotask` 的优先级：高于所有 I/O 回调
+- `process.nextTick` 与 `queueMicrotask` 的优先级：高于所有 I/O 回调；Node 11+ 起在每个回调执行完后立即清空（不是等到阶段切换）
 - `setImmediate` vs `setTimeout(fn, 0)` 在不同上下文中的顺序不确定性
 - 线程池（Thread Pool）：默认 4 线程，处理文件 I/O、DNS、crypto 等阻塞操作
 
 #### 3. 模块系统深入
 - CommonJS（CJS）模块包装函数：`(function(exports, require, module, __filename, __dirname) {})`
 - 模块缓存机制：`require.cache` 与缓存失效策略
-- ES Module（ESM）与 CJS 的互操作：`import()` 动态导入、`createRequire`
+- ES Module（ESM）与 CJS 的互操作：`import()` 动态导入、`createRequire`、`require(esm)`（v22.12+ 默认开启，遇到顶层 await 会抛 `ERR_REQUIRE_ASYNC_MODULE`）
 - 循环依赖的处理：CJS 的部分加载 vs ESM 的活绑定（Live Binding）
 - 模块解析算法：相对路径 → 绝对路径 → node_modules 查找链
 
@@ -70,10 +100,11 @@
 - 信号处理：`SIGTERM`、`SIGINT` 的优雅处理
 - 标准流：`stdin`/`stdout`/`stderr` 是 Stream，不是简单的 console
 
-#### 5. Node.js v20+ 新特性
-- 原生测试运行器（`node:test`）：不依赖第三方库的测试方案
-- 权限模型（Permission Model）：`--allow-fs-read`、`--allow-net` 等沙箱能力
-- ESM 加载器 Hook（稳定化）：自定义模块加载逻辑
+#### 5. Node.js v22–v26 新特性
+- 原生测试运行器（`node:test`）：v20 起稳定，不依赖第三方库；watch mode 在 v26.14 起稳定，代码覆盖率（`--experimental-test-coverage`）在 v26 文档中仍标注为实验性
+- 权限模型（Permission Model）：`--permission` 配合 `--allow-fs-read`、`--allow-fs-write`、`--allow-child-process`、`--allow-worker` 等沙箱能力；v22.13 / v23.5 起不再是实验特性，`--allow-net` 见 v26 文档（以所用版本的 `node --help` 为准）
+- 模块加载 Hook：`module.register()` 已在 v26.0.0 运行时弃用（DEP0205），改用同步、同线程的 `module.registerHooks()`（v25.4 / v24.13.1 起为 Release Candidate）
+- 原生运行 TypeScript（type stripping）：v22.18 / v23.6 起默认开启，v24.12 / v25.2 起稳定；只支持可擦除语法，`--experimental-transform-types` 已在 v26.0.0 移除
 - URL-based Module Resolution：与浏览器对齐的模块解析
 - `--watch` 模式：原生文件监听，替代 nodemon
 
@@ -87,14 +118,14 @@
 ### 📖 推荐资源
 
 - **书籍**：《Node.js Design Patterns》(3rd Ed.) — Mario Casciaro (Chapter 1-2)；《深入浅出 Node.js》— 朴灵 (全书)
-- **文章/博客**：[The Node.js Event Loop, Timers, and process.nextTick()](https://nodejs.org/en/docs/guides/event-loop-timers-and-nexttick)；[V8's Hidden Classes](https://v8.dev/docs/hidden-classes)；[libuv Design Overview](http://docs.libuv.org/en/v1.x/design.html)
-- **官方文档**：[Node.js v20 API Docs](https://nodejs.org/docs/latest-v20.x/api/)；[V8 Developer Documentation](https://v8.dev/docs)；[libuv Documentation](http://docs.libuv.org/)
+- **文章/博客**：[The Node.js Event Loop, Timers, and process.nextTick()](https://nodejs.org/en/learn/asynchronous-work/event-loop-timers-and-nexttick)；[V8's Hidden Classes](https://v8.dev/docs/hidden-classes)；[libuv Design Overview](http://docs.libuv.org/en/v1.x/design.html)
+- **官方文档**：[Node.js v24 API Docs](https://nodejs.org/docs/latest-v24.x/api/) / [v26 API Docs](https://nodejs.org/docs/latest-v26.x/api/)；[V8 Developer Documentation](https://v8.dev/docs)；[libuv Documentation](http://docs.libuv.org/)
 
 ### 🎤 月度分享主题
 
 > **分享标题**：揭秘 Node.js 事件循环 — 你以为你懂，其实你不懂
 >
-> **核心内容**：① 现场出 5 道事件循环输出预测题让团队作答 → ② 用动画图解每道题的执行路径 → ③ 揭示 V8 隐藏类对性能影响的真实 Benchmark → ④ 用 `--trace-ic` 实时演示内联缓存命中/失效
+> **核心内容**：① 现场出 5 道事件循环输出预测题让团队作答 → ② 用动画图解每道题的执行路径 → ③ 揭示 V8 隐藏类对性能影响的真实 Benchmark → ④ 用 `--log-ic` 实时演示内联缓存命中/失效
 >
 > **预计时长**：45-60 分钟
 
@@ -108,7 +139,10 @@
 
 ---
 
+<a id="m02"></a>
 ## M02 — 异步编程深入
+
+[⬆️ 返回目录](#toc) · [🔝 返回顶部](#top)
 
 ### 🎯 本月目标
 
@@ -137,9 +171,9 @@
 #### 3. 并发控制模式
 - 串行执行（Serial）：`for...of` + `await`，避免并发副作用
 - 并行执行（Parallel）：`Promise.all`，注意连接数/资源限制
-- 限流并发（Rate-limited Concurrency）：`p-limit` 实现原理，滑动窗口算法
-- 批处理（Batching）：`p-map` 按批次处理大量异步任务
-- 队列（Queue）：`p-queue` 实现优先级队列、任务暂停/恢复
+- 限流并发（Rate-limited Concurrency）：`p-limit` 实现原理（任务队列 + 活跃计数；滑动窗口属于速率限制，是另一回事）
+- 批处理（Batching）：`p-map` 是「有界并发的 map」（`concurrency`、`stopOnError`、`AggregateError`、`pMapSkip`），与「按批次分块再 `Promise.all`」不同：分块要等整批最慢的任务，有界并发有任务完成就补位
+- 队列（Queue）：`p-queue` 实现优先级队列（不抢占已在运行的任务）、任务暂停/恢复、速率限制（`interval` / `intervalCap`）、超时与 `signal` 取消；`p-map` / `p-queue` 均为纯 ESM 包
 
 #### 4. 异步上下文追踪
 - `AsyncLocalStorage`：Node.js v16+ 稳定 API，实现异步上下文传播
@@ -151,7 +185,7 @@
 - `try/catch` 无法捕获非 `await` 的 Promise 拒绝
 - `process.on('unhandledRejection')` 全局兜底：Node.js v15+ 默认抛出致命错误
 - `process.on('uncaughtException')` 的正确使用：仅用于日志记录，不用于恢复
-- `AbortController` + `AbortSignal`：取消长时间运行的异步操作（fetch、定时器）
+- `AbortController` + `AbortSignal`：取消长时间运行的异步操作（fetch、定时器），配合 `AbortSignal.timeout()` / `AbortSignal.any()` 做超时与多信号组合
 - 指数退避重试（Exponential Backoff）：实现带 jitter 的重试策略
 
 ### 🛠️ 实践任务
@@ -184,7 +218,10 @@
 
 ---
 
+<a id="m03"></a>
 ## M03 — Stream 与 Buffer 深入
+
+[⬆️ 返回目录](#toc) · [🔝 返回顶部](#top)
 
 ### 🎯 本月目标
 
@@ -206,7 +243,7 @@
 #### 2. Stream 核心机制
 - 四种 Stream 类型：`Readable`（可读）、`Writable`（可写）、`Duplex`（双工）、`Transform`（转换）
 - 两种读取模式：暂停模式（Paused Mode）vs 流动模式（Flowing Mode）的切换时机
-- `highWaterMark`：内部缓冲区阈值，触发背压信号的临界点
+- `highWaterMark`：内部缓冲区阈值，触发背压信号的临界点（v22+ 默认：字节流 64 KiB（Windows 为 16 KiB），objectMode 为 16 个对象）
 - 背压机制：`writable.write()` 返回 `false` → 暂停读取 → `drain` 事件 → 恢复读取
 - `objectMode`：处理非 Buffer/String 对象的流模式
 
@@ -261,12 +298,16 @@
 ---
 
 ## ══════════════════════════════════════
+<a id="stage-2"></a>
 ## 第二阶段：Web 开发进阶 (M04–M06)
 ## ══════════════════════════════════════
 
 ---
 
+<a id="m04"></a>
 ## M04 — HTTP/HTTPS 与网络编程
+
+[⬆️ 返回目录](#toc) · [🔝 返回顶部](#top)
 
 ### 🎯 本月目标
 
@@ -281,9 +322,9 @@
 #### 1. HTTP 协议深入
 - HTTP/1.1 核心特性：Keep-Alive 持久连接、管道化（Pipelining）、队头阻塞（Head-of-Line Blocking）
 - HTTP 消息格式：请求行/响应行、Header 解析、Body 处理（Content-Length vs Chunked）
-- HTTP/2 核心改进：二进制分帧、多路复用（Multiplexing）、Header 压缩（HPACK）、服务器推送
-- HTTP/3 基础：基于 QUIC 协议，UDP + TLS 1.3，解决 TCP 层面的队头阻塞
-- Node.js `http2` 模块：服务器推送（Server Push）、流控制
+- HTTP/2 核心改进：二进制分帧、多路复用（Multiplexing）、Header 压缩（HPACK）、服务器推送（主流浏览器已移除支持）；RFC 9113 已弃用 HTTP/2 优先级方案
+- HTTP/3 基础：基于 QUIC 协议，UDP + TLS 1.3，解决 TCP 层面的队头阻塞（Node.js 目前只有实验性的 `node:quic`，需 `--experimental-quic`，没有稳定的内置 HTTP/3 支持，生产中一般由 Nginx、Caddy 或 CDN 终结 HTTP/3）
+- Node.js `http2` 模块：服务器推送（Server Push，API 仍在但浏览器已不再支持，仅作原理学习）、流控制
 
 #### 2. TCP/UDP 网络编程
 - `net` 模块：创建 TCP Server/Client，理解 Socket 的生命周期
@@ -296,8 +337,11 @@
 - WebSocket 握手升级过程：`Upgrade: websocket`、`Sec-WebSocket-Key` 计算
 - WebSocket 帧协议：FIN bit、Opcode（text/binary/ping/pong/close）、Masking
 - 心跳机制（Heartbeat）：Ping/Pong frame，检测断线并重连
-- `ws` 库深入：事件模型、连接管理、广播实现
-- Server-Sent Events（SSE）：单向推送，HTTP 长连接，比 WebSocket 更轻量
+- `ws` 库深入：事件模型、连接管理、广播实现（服务端用 `WebSocketServer`；Node v22+ 已内置 WebSocket 客户端）
+- Server-Sent Events（SSE）：单向推送，HTTP 长连接，比 WebSocket 更轻量（详见 `month-04-http-and-networking/notes/sse.md`）
+- SSE 协议：`text/event-stream`（UTF-8）、`event` / `data` / `id` / `retry` 字段、注释行心跳、`Last-Event-ID` 断点续传；HTTP 204 让客户端停止重连，非 200 / 错误 MIME 则直接失败不重连
+- 「HTTPS 命令 + SSE 事件回推」模式：命令走 `POST` 返回 `202` + `commandId`，结果走 SSE 事件通道；事件带递增 `id`，客户端按 `id` 去重，`Idempotency-Key` 防重复提交，缓冲溢出时发 `resync`
+- SSE 的工程问题：HTTP/1.1 下每域名 6 连接上限 vs HTTP/2 over TLS 多路复用、反向代理缓冲（`proxy_buffering` / `X-Accel-Buffering`）与空闲超时、慢消费者、`server.close()` 不会结束 SSE 长连接（需先主动结束）、`EventSource` 不能带自定义请求头（鉴权方案）
 
 #### 4. HTTPS 与 TLS
 - TLS 握手过程：证书验证、密钥交换、会话恢复
@@ -316,12 +360,13 @@
 
 - [ ] **实现 mini-HTTP 服务器**：编写 `mini-http-server.js`，仅使用 `net` 模块（TCP 层）实现 HTTP/1.1 服务器，支持 GET/POST、Keep-Alive、Chunked 响应，通过 curl 验证基本功能
 - [ ] **实现实时聊天室**：基于 NestJS + `ws` 实现多房间聊天室，支持用户加入/离开通知、历史消息（Redis 存储最近 50 条）、心跳检测（30s 超时踢出），前端用原生 WebSocket API 连接
+- [ ] **实现「HTTPS 命令 + SSE 事件回推」**：服务端提供 `POST /commands`（返回 202 + `commandId`，支持 `Idempotency-Key`）和 `GET /events`（事件带递增 `id`，支持 `Last-Event-ID` 补发、心跳、慢消费者踢出、优雅关闭），页面用 `fetch` + `EventSource` 对接；在 HTTP/2 + TLS 下验证 8 条并发事件流共用 1 条连接（参考 `notes/scripts/demo-sse.js`）
 - [ ] **实现 HTTP 反向代理**：编写 `reverse-proxy.js`，支持基于 URL 前缀的路由转发、请求头注入（X-Forwarded-For）、简单轮询负载均衡，使用 autocannon 测试代理吞吐量
 
 ### 📖 推荐资源
 
 - **书籍**：《HTTP: The Definitive Guide》— David Gourley；《High Performance Browser Networking》— Ilya Grigorik (免费在线阅读)
-- **文章/博客**：[HTTP/2 explained](https://http2-explained.haxx.se/)；[WebSocket Protocol (RFC 6455)](https://tools.ietf.org/html/rfc6455)；[Node.js net module guide](https://nodejs.org/api/net.html)
+- **文章/博客**：[HTTP/2 explained](https://http2-explained.haxx.se/)；[WebSocket Protocol (RFC 6455)](https://tools.ietf.org/html/rfc6455)；[MDN: Using server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events)；[WHATWG HTML: Server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html)；[Node.js net module guide](https://nodejs.org/api/net.html)
 - **官方文档**：[Node.js HTTP module](https://nodejs.org/api/http.html)；[Node.js HTTP/2 module](https://nodejs.org/api/http2.html)；[Node.js TLS/SSL](https://nodejs.org/api/tls.html)
 
 ### 🎤 月度分享主题
@@ -336,18 +381,22 @@
 
 - [ ] mini-HTTP 服务器通过 curl 测试，正确响应 GET/POST 请求，Keep-Alive 连接复用可验证
 - [ ] 聊天室支持 10 个并发 WebSocket 连接，心跳检测功能正常运作
+- [ ] SSE 事件通道断线重连后能凭 `Last-Event-ID` 无缺口、无重复地补发，并且在 nginx 等反向代理之后仍能逐条到达（`curl -N` 验证）
 - [ ] 反向代理在 autocannon 压测中，延迟增加 < 2ms（与直连对比）
 - [ ] 能用 Wireshark 或 Chrome DevTools Network 面板解释 HTTP/2 帧结构
 - [ ] 输出 HTTP/1.1 vs HTTP/2 性能对比报告（同一应用场景下的并发吞吐量对比）
 
 ---
 
+<a id="m05"></a>
 ## M05 — Web 框架深入 (NestJS + Express/Koa/Fastify 对比)
+
+[⬆️ 返回目录](#toc) · [🔝 返回顶部](#top)
 
 ### 🎯 本月目标
 
 - 深入 NestJS 核心架构：依赖注入（DI）容器、模块系统、装饰器元编程，构建生产级 API
-- 通过源码分析对比 Express（中间件链）、Koa（洋葱模型）、Fastify（插件图）的设计差异
+- 通过源码分析对比 Express（中间件链）、Koa（洋葱模型）、Fastify（插件图）的设计差异（版本基线，截至 2026-12：Express 5.x、Koa 3.x、Fastify 5.x、NestJS 12.x）
 - 实现 NestJS 的 Guards、Interceptors、Pipes、Filters 四大增强机制，理解 AOP 思想
 - 构建完整的 NestJS CRUD 应用（含认证、验证、错误处理、Swagger 文档）
 - 输出框架选型指南：针对不同场景（快速原型、企业级、高性能）给出量化建议
@@ -370,7 +419,7 @@
 
 #### 3. Express 中间件模型
 - `connect` 中间件的 `(req, res, next)` 函数链实现
-- Router 的树形路由匹配（`path-to-regexp`）
+- Router 的路由匹配（`path-to-regexp`；Express 5 起通配符写作 `/*splat`、可选段写作 `{/:id}`，async 处理函数抛错 / reject 会自动进入错误中间件）
 - 错误处理中间件的四参数签名 `(err, req, res, next)`
 - Express 的性能瓶颈：中间件链线性遍历，无法并行
 
@@ -416,7 +465,10 @@
 
 ---
 
+<a id="m06"></a>
 ## M06 — 数据库集成与 ORM
+
+[⬆️ 返回目录](#toc) · [🔝 返回顶部](#top)
 
 ### 🎯 本月目标
 
@@ -436,7 +488,7 @@
 - JSON/JSONB 列：半结构化数据存储与查询（`@>` 包含操作符）
 
 #### 2. ORM 对比（Prisma / TypeORM / Drizzle）
-- **Prisma**：Schema-first，生成强类型 Client，`prisma migrate` 流程，关系查询（`include`/`select`）
+- **Prisma**：Schema-first，生成强类型 Client，`prisma migrate` 流程，关系查询（`include`/`select`）；以 Prisma 7.x 为基线（`npm install prisma` 目前会装到 8.0 RC，需锁定 `prisma@7`）：generator 用 `prisma-client` 并指定 `output`，连接串放 `prisma.config.ts`，必须使用 driver adapter
 - **TypeORM**：Code-first，装饰器 Entity，与 NestJS 的深度集成（`@InjectRepository`）
 - **Drizzle**：SQL-first，轻量级，TypeScript 原生，查询构建器而非完整 ORM
 - N+1 问题：识别方法（日志分析）与解决方案（JOIN、`include`、DataLoader）
@@ -455,7 +507,7 @@
   - **击穿**（热点 Key 过期）：互斥锁（SETNX）防止并发重建
   - **雪崩**（大量 Key 同时过期）：随机 TTL + 多级缓存
 - 分布式锁：Redlock 算法实现，`SET key value NX PX timeout` 原子操作
-- BullMQ 任务队列：Job 的生命周期、重试策略（指数退避）、优先级、延迟任务
+- BullMQ 任务队列（6.x）：Job 的生命周期、重试策略（指数退避；`attempts` 是总尝试次数）、优先级（数字越小优先级越高）、延迟任务、定时任务用 Job Scheduler（`upsertJobScheduler`，取代旧的 `repeat`）
 
 #### 5. 数据库最佳实践
 - 连接池监控：空闲连接、等待队列长度、连接泄漏检测
@@ -494,12 +546,16 @@
 ---
 
 ## ══════════════════════════════════════
+<a id="stage-3"></a>
 ## 第三阶段：企业级能力 (M07–M09)
 ## ══════════════════════════════════════
 
 ---
 
+<a id="m07"></a>
 ## M07 — 认证授权与安全
+
+[⬆️ 返回目录](#toc) · [🔝 返回顶部](#top)
 
 ### 🎯 本月目标
 
@@ -513,14 +569,14 @@
 
 #### 1. JWT 深入
 - JWT 结构：Header.Payload.Signature，Base64URL 编码与签名验证
-- 签名算法对比：`HS256`（对称，共享密钥）vs `RS256`（非对称，公私钥），生产推荐 RS256
+- 签名算法对比：`HS256`（对称，共享密钥）vs `RS256`（非对称，公私钥），生产推荐非对称签名（RS256 / ES256 / EdDSA，可用 `jose` 库）
 - 刷新令牌策略：短期 Access Token（15min）+ 长期 Refresh Token（7d）存储于 HttpOnly Cookie
 - Token 黑名单：使用 Redis `SET` + TTL 存储失效 Token（Logout 场景）
 - JWT 安全陷阱：`alg: none` 攻击、信息泄露（Payload 未加密）、未验证签名
 
 #### 2. OAuth 2.0 / OpenID Connect
-- OAuth 2.0 四种授权流程：授权码（Code）、隐式（Implicit）、客户端凭证（Client Credentials）、密码（Password）
-- PKCE（Proof Key for Code Exchange）：防止授权码拦截攻击，移动端/SPA 必须使用
+- OAuth 2.0 四种授权流程：授权码（Code）、隐式（Implicit）、客户端凭证（Client Credentials）、密码（Password）；其中隐式与密码模式按 RFC 9700 不应 / 不得使用
+- PKCE（Proof Key for Code Exchange）：防止授权码拦截攻击，所有使用授权码流程的客户端都应使用（RFC 9700，不再只限移动端/SPA）
 - OpenID Connect：在 OAuth 2.0 基础上的身份层，`id_token` 携带用户信息
 - Passport.js 策略模式：`passport-jwt`、`passport-github2` 在 NestJS 中的集成
 - Token 内省（Introspection）与 JWKS 端点：动态获取公钥进行验证
@@ -539,7 +595,7 @@
 - **速率限制**：`@nestjs/throttler` 实现 IP 级别限流，Redis 存储计数器
 
 #### 5. 密码学实践
-- 密码哈希：`argon2` 库（推荐，内存硬哈希）vs `bcrypt`（广泛使用），成本参数配置
+- 密码哈希：`argon2` 库（推荐，内存硬哈希）vs `bcrypt`（广泛使用），成本参数配置（OWASP 最低参数：Argon2id 19 MiB / t=2 / p=1；Node v24.7+ 内置 `crypto.argon2`）
 - Node.js `crypto` 模块：`createCipheriv` / `createDecipheriv`（AES-256-GCM）、`createHmac`
 - `crypto.randomBytes()` vs `Math.random()`：加密安全的随机数
 - 数字签名：`createSign` / `createVerify` 实现文件/数据完整性验证
@@ -574,7 +630,10 @@
 
 ---
 
+<a id="m08"></a>
 ## M08 — 测试与调试
+
+[⬆️ 返回目录](#toc) · [🔝 返回顶部](#top)
 
 ### 🎯 本月目标
 
@@ -614,7 +673,7 @@
 
 #### 5. 性能诊断
 - `clinic.js` 套件：`clinic doctor`（综合诊断）、`clinic flame`（火焰图）、`clinic bubbleprof`（async 分析）
-- 内存泄漏排查：使用 `--expose-gc` + `process.memoryUsage()` 监控，`heapdump` 抓取堆快照
+- 内存泄漏排查：使用 `--expose-gc` + `process.memoryUsage()` 监控，用 `v8.writeHeapSnapshot()`、`--heapsnapshot-signal`、`--heapsnapshot-near-heap-limit` 抓取堆快照（`heapdump` 包已多年未更新）
 - Chrome DevTools Heap Snapshot：对比两次堆快照，找出增长的对象
 - CPU 火焰图解读：识别宽栏（执行时间长）的函数，定位热点优化
 - `0x` 工具：一键生成交互式火焰图
@@ -629,7 +688,7 @@
 
 - **书籍**：《JavaScript Testing Best Practices》— Yoni Goldberg (GitHub 开源)；《Node.js Design Patterns》— Chapter on Testing
 - **文章/博客**：[JavaScript Testing Best Practices](https://github.com/goldbergyoni/javascript-testing-best-practices)；[clinic.js Documentation](https://clinicjs.org/)；[Node.js Memory Leak Detection](https://blog.appsignal.com/2020/05/06/a-deep-dive-into-node-js-memory.html)
-- **官方文档**：[Jest Documentation](https://jestjs.io/docs/getting-started)；[NestJS Testing](https://docs.nestjs.com/fundamentals/testing)；[Node.js --inspect flag](https://nodejs.org/en/docs/guides/debugging-getting-started)
+- **官方文档**：[Jest Documentation](https://jestjs.io/docs/getting-started)；[NestJS Testing](https://docs.nestjs.com/fundamentals/testing)；[Node.js --inspect flag](https://nodejs.org/en/learn/getting-started/debugging)
 
 ### 🎤 月度分享主题
 
@@ -649,7 +708,10 @@
 
 ---
 
+<a id="m09"></a>
 ## M09 — 性能优化与监控
+
+[⬆️ 返回目录](#toc) · [🔝 返回顶部](#top)
 
 ### 🎯 本月目标
 
@@ -666,7 +728,7 @@
 - **内存指标**：`heapUsed`、`heapTotal`、`external`、`rss` 的含义与告警阈值
 - **GC 指标**：通过 `--expose-gc` + `PerformanceObserver` 追踪 GC 频率和耗时
 - **HTTP 延迟百分位**：P50/P95/P99 的区别，P99 > 200ms 时的排查思路
-- `prom-client`：Node.js Prometheus 客户端，默认指标 + 自定义业务指标
+- `prom-client`：Node.js Prometheus 客户端，默认指标 + 自定义业务指标（npm 上已弃用，由 `@prometheus-io/client` 取代，同一个 `prometheus/client_js` 仓库）
 
 #### 2. Prometheus + Grafana 监控栈
 - Prometheus 数据模型：Counter、Gauge、Histogram、Summary 四种指标类型
@@ -677,9 +739,9 @@
 #### 3. Worker Threads
 - 主线程 vs Worker 线程：共享内存（`SharedArrayBuffer`）、消息传递（`postMessage`）
 - `workerData` 与 `parentPort`：初始化数据传递与双向通信
-- Worker Threads 池：`workerpool` 或自实现，避免线程创建开销
+- Worker Threads 池：`piscina`、`workerpool` 或自实现，避免线程创建开销
 - `Atomics`：多线程同步原语（`Atomics.wait()`/`Atomics.notify()`）
-- 适用场景：图像处理、CPU 密集型计算、`bcrypt` 哈希、视频转码
+- 适用场景：图像处理、自实现的 CPU 密集型计算、视频转码（`crypto` / `bcrypt` 等原生异步 API 本身已在 libuv 线程池中执行，无需再套 Worker）
 
 #### 4. 分布式追踪（OpenTelemetry）
 - OpenTelemetry 三大支柱：Traces（链路）、Metrics（指标）、Logs（日志）
@@ -704,7 +766,7 @@
 
 - **书籍**：《Site Reliability Engineering》— Google SRE Book (免费在线)；《Distributed Systems Observability》— Cindy Sridharan (O'Reilly 免费)
 - **文章/博客**：[Node.js Performance Monitoring](https://sematext.com/blog/node-js-performance-monitoring/)；[clinic.js Guide](https://clinicjs.org/documentation/)；[OpenTelemetry Node.js Getting Started](https://opentelemetry.io/docs/instrumentation/js/getting-started/nodejs/)
-- **官方文档**：[Prometheus Metrics Types](https://prometheus.io/docs/concepts/metric_types/)；[prom-client Node.js](https://github.com/siimon/prom-client)；[OpenTelemetry Node.js](https://opentelemetry.io/docs/instrumentation/js/)
+- **官方文档**：[Prometheus Metrics Types](https://prometheus.io/docs/concepts/metric_types/)；[prom-client Node.js](https://github.com/prometheus/client_js)；[OpenTelemetry Node.js](https://opentelemetry.io/docs/instrumentation/js/)
 
 ### 🎤 月度分享主题
 
@@ -725,12 +787,16 @@
 ---
 
 ## ══════════════════════════════════════
+<a id="stage-4"></a>
 ## 第四阶段：架构与实战 (M10–M12)
 ## ══════════════════════════════════════
 
 ---
 
+<a id="m10"></a>
 ## M10 — 微服务架构
+
+[⬆️ 返回目录](#toc) · [🔝 返回顶部](#top)
 
 ### 🎯 本月目标
 
@@ -764,7 +830,7 @@
 
 **消息队列（MQ）**
 - RabbitMQ：`amqplib`，Exchange 类型（Direct/Topic/Fanout），消息确认（ACK/NACK）
-- Kafka：`kafkajs`，分区（Partition）、消费者组（Consumer Group）、偏移量（Offset）管理
+- Kafka：`kafkajs`（最后一次发布 2.2.4 在 2023-07，维护基本停滞；新项目可评估 Confluent 官方的 `@confluentinc/kafka-javascript`），分区（Partition）、消费者组（Consumer Group）、偏移量（Offset）管理
 - BullMQ（Redis）：适合任务队列；Kafka 适合事件流；RabbitMQ 适合复杂路由
 
 #### 3. 分布式事务（Saga 模式）
@@ -793,7 +859,7 @@
   - `notification-service`（NestJS）：订阅 Kafka `order.created` 事件，发送模拟邮件
   - `api-gateway`（NestJS）：统一入口，JWT 验证，路由到下游服务
   - Saga：订单创建 → 扣库存 → 扣款，任一步骤失败触发补偿事务
-- [ ] **gRPC 服务间通信**：在 `api-gateway` 与 `user-service` 之间实现 gRPC 通信，定义 `.proto` 文件，实现 `GetUser`、`ValidateToken` 两个 RPC 方法，对比相同接口 REST vs gRPC 的 P99 延迟（至少 100 次调用）
+- [ ] **gRPC 服务间通信**：在 `api-gateway` 与 `user-service` 之间实现 gRPC 通信，定义 `.proto` 文件，实现 `GetUser`、`ValidateToken` 两个 RPC 方法，客户端调用必须设置 `deadline`，并对比相同接口 REST vs gRPC 的 P99 延迟（至少 100 次调用）
 - [ ] **Kafka 事件驱动**：实现订单创建时的完整事件链，模拟消费者宕机重启后消息的 Replay 能力，验证幂等性（同一 OrderId 只发一次邮件）
 
 ### 📖 推荐资源
@@ -820,11 +886,14 @@
 
 ---
 
+<a id="m11"></a>
 ## M11 — DevOps 与部署
+
+[⬆️ 返回目录](#toc) · [🔝 返回顶部](#top)
 
 ### 🎯 本月目标
 
-- 构建生产级多阶段 Dockerfile，镜像体积 < 100MB，启动时间 < 5s
+- 构建生产级多阶段 Dockerfile，镜像体积 < 100MB（按镜像仓库压缩体积计），启动时间 < 5s
 - 配置 Kubernetes 部署（Deployment + Service + HPA + ConfigMap + Secret），实现水平自动扩缩容
 - 搭建 GitHub Actions CI/CD 流水线：测试 → 构建镜像 → 推送镜像仓库 → 自动部署到 K8s
 - 实现优雅关闭（Graceful Shutdown）：零停机滚动部署（Rolling Update）
@@ -854,7 +923,7 @@
 
 #### 4. CI/CD 流水线（GitHub Actions）
 - 工作流结构：`on: pull_request` 触发测试，`on: push: branches: main` 触发部署
-- 矩阵测试（Matrix Strategy）：同时在 Node.js 18、20、22 上运行测试
+- 矩阵测试（Matrix Strategy）：同时在 Node.js 22、24、26 上运行测试
 - 镜像构建与推送：`docker/build-push-action`，推送到 GHCR（GitHub Container Registry）
 - Kubernetes 部署：`kubectl set image` 更新 Deployment，等待 `rollout status`
 - Secret 管理：GitHub Actions Secrets → K8s Secrets 的安全传递
@@ -867,7 +936,7 @@
 
 ### 🛠️ 实践任务
 
-- [ ] **生产级 Dockerfile**：为 M10 的微服务编写多阶段 Dockerfile，要求：最终镜像基于 `node:20-alpine`，体积 < 100MB，非 root 用户运行，`.dockerignore` 完整，通过 `trivy` 安全扫描无高危漏洞
+- [ ] **生产级 Dockerfile**：为 M10 的微服务编写多阶段 Dockerfile，要求：最终镜像基于 `node:24-alpine`（或 `node:26-alpine`），体积 < 100MB（按镜像仓库压缩体积计），非 root 用户运行，`.dockerignore` 完整，通过 `trivy` 安全扫描无高危漏洞
 - [ ] **K8s 完整部署配置**：编写 K8s YAML（或 Helm Chart），包含：Deployment（3 副本）、Service、Ingress（带 TLS）、ConfigMap（应用配置）、Secret（数据库密码/JWT 密钥）、HPA（CPU > 70% 触发扩容，最大 10 副本），在本地 minikube 上验证滚动更新和自动扩缩容
 - [ ] **GitHub Actions 完整 CI/CD**：配置端到端 CI/CD 流水线：PR → 测试（含覆盖率门禁）→ 构建 Docker 镜像 → 推送到 GHCR → 更新 K8s Deployment → Slack 部署通知，整个流水线耗时 < 10 分钟
 
@@ -887,7 +956,7 @@
 
 ### ✅ 完成标准（Definition of Done）
 
-- [ ] Docker 镜像体积 < 100MB（`node:20-alpine` 基础），`trivy` 扫描无高危漏洞
+- [ ] Docker 镜像体积 < 100MB（`node:24-alpine` 基础，按镜像仓库压缩体积计），`trivy` 扫描无高危漏洞
 - [ ] K8s 滚动更新过程中，持续发送的请求错误率 = 0（优雅关闭验证）
 - [ ] HPA 在 minikube 中能自动触发扩缩容，Pod 数量变化可观测
 - [ ] GitHub Actions 流水线全程 < 10 分钟，PR Merge 后 5 分钟内新版本在 K8s 中运行
@@ -895,7 +964,10 @@
 
 ---
 
+<a id="m12"></a>
 ## M12 — 综合项目实战
+
+[⬆️ 返回目录](#toc) · [🔝 返回顶部](#top)
 
 ### 🎯 本月目标
 

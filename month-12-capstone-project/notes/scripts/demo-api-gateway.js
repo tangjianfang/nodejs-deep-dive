@@ -247,7 +247,6 @@ function makeRequest(gateway, path, token) {
       socket: { remoteAddress: '127.0.0.1' },
       user: null,
     };
-    const chunks = [];
     const res = {
       writeHead(status, headers) { this.statusCode = status; },
       end(body) { resolve({ status: this.statusCode, body: JSON.parse(body) }); },

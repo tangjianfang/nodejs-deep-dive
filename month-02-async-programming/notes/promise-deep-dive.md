@@ -75,6 +75,9 @@ promise.then(onFulfilled, onRejected)
 这是规范中最复杂的部分 `[[Resolve]](promise, x)`：
 
 ```
+如果 promise 与 x 是同一个对象：
+  - 以 TypeError reject（避免循环链，规范 2.3.1）
+
 如果 x 是 promise：
   - 如果 x 是 pending → promise 保持 pending 直到 x fulfilled/rejected
   - 如果 x 是 fulfilled → 用相同的 value fulfill promise
@@ -99,7 +102,7 @@ promise.then(onFulfilled, onRejected)
 微任务队列（Microtask Queue）
   - Promise.then / catch / finally
   - queueMicrotask()
-  - process.nextTick（Node.js，优先级更高）
+  - process.nextTick（Node.js 独立的队列，优先级更高；ESM 入口模块里则是 Promise 先于 nextTick）
     ↓
 宏任务队列（Macrotask Queue / Task Queue）
   - setTimeout / setInterval
@@ -136,6 +139,10 @@ console.log('5');
 | `Promise.allSettled([...])` | 等全部完成 | 不 reject，返回状态数组 | 批量操作，需知道每个结果 |
 | `Promise.race([...])` | 返回最快的 | 最快的 reject 就 reject | 超时控制（race with timeout） |
 | `Promise.any([...])` | 成功一个即可 | 全部失败才 reject（AggregateError）| 多源请求，取最快成功的 |
+
+补充（较新的内置能力）：
+- `Promise.withResolvers()`（Node.js 22+）：返回 `{ promise, resolve, reject }`，不必再为了把 resolve/reject 暴露到外面而包一层 `new Promise`。
+- `Promise.try(fn)`（Node.js 24+）：把 `fn` 里**同步抛出**的错误也统一变成 rejection，适合“可能同步抛错、也可能返回 Promise”的函数。
 
 ```js
 // 超时控制示例（Promise.race）
@@ -270,7 +277,7 @@ fetchData().catch(console.error);
 // 或全局兜底
 process.on('unhandledRejection', (reason) => {
   console.error('Unhandled Rejection:', reason);
-  process.exit(1); // Node.js v15+ 已默认如此
+  process.exit(1); // 注：Node.js v15+ 默认（--unhandled-rejections=throw）就会按未捕获异常处理、以非零码退出；注册监听器后由你决定
 });
 ```
 
@@ -294,7 +301,8 @@ function delay(ms) {
 
 ```js
 // ❌ 同时发起 10000 个请求
-const results = await Promise.all(urls.map(fetch));
+// （另：别写 urls.map(fetch)——map 会把下标当第二个参数传给 fetch，直接抛 TypeError）
+const results = await Promise.all(urls.map((url) => fetch(url)));
 
 // ✅ 使用并发控制器（见 concurrency-control.md）
 import pLimit from 'p-limit';

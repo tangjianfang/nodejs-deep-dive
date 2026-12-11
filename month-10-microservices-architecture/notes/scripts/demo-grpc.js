@@ -72,7 +72,7 @@ class ProtoEncoder {
       } else if (wireType === 2) {
         const { value: len, offset: o2 } = this.decodeVarint(buf, offset);
         offset = o2;
-        const strBuf = buf.slice(offset, offset + len);
+        const strBuf = buf.subarray(offset, offset + len);
         offset += len;
         if (fieldNumber === 2) user.name  = strBuf.toString('utf8');
         if (fieldNumber === 3) user.email = strBuf.toString('utf8');
@@ -123,6 +123,7 @@ async function startGrpcServer() {
     const path = headers[':path'];
 
     // gRPC 格式: Content-Type: application/grpc
+    // （简化：真实 gRPC 还必须在响应末尾以 trailers 发送 grpc-status，否则官方客户端会判定调用失败）
     stream.respond({ ':status': 200, 'content-type': 'application/grpc' });
 
     if (path === '/user.UserService/GetUser') {
@@ -132,7 +133,7 @@ async function startGrpcServer() {
       stream.on('end', () => {
         const body = Buffer.concat(chunks);
         // gRPC 帧格式: 1 byte (compressed flag) + 4 bytes (length) + data
-        const msgBuf = body.slice(5);
+        const msgBuf = body.subarray(5);
         const { value: userId } = ProtoEncoder.decodeVarint(msgBuf, 1);
         const user = users.find(u => u.id === userId) || { id: 0, name: 'Not found', email: '' };
         const responseData = ProtoEncoder.encodeUser(user);
@@ -183,7 +184,7 @@ function grpcCall(path, requestData) {
     const responses = [];
     stream.on('data', chunk => {
       const msgLen = chunk.readUInt32BE(1);
-      const msgBuf = chunk.slice(5, 5 + msgLen);
+      const msgBuf = chunk.subarray(5, 5 + msgLen);
       responses.push(ProtoEncoder.decodeUser(msgBuf));
     });
     stream.on('end', () => { client.close(); resolve(responses); });

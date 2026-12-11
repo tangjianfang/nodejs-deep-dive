@@ -1,5 +1,7 @@
 # Express 中间件链深度解析
 
+> 📌 版本说明（2026-12）：Express 5.x 已是 npm `latest`（当前 5.3.0，要求 Node ≥ 18），本文以 Express 5 为准，与 4.x 的差异会单独标出，汇总见第 9 节。
+
 ## 1. Express 中间件本质
 
 Express 中间件是一个函数，签名为：
@@ -55,9 +57,11 @@ app.use('/api/users', userRouter);
 app.use('/api'):         匹配 /api, /api/, /api/users, /api/foo/bar
 app.get('/api'):         只匹配 /api 和 /api/（精确匹配）
 app.get('/api/:id'):     匹配 /api/123, /api/abc（捕获 :id）
-app.get('/api/:id?'):    匹配 /api, /api/123（:id 可选）
-app.get('/files/*'):     匹配 /files/a, /files/a/b/c（通配符）
+app.get('/api{/:id}'):   匹配 /api, /api/123（:id 可选；Express 4 的 '/api/:id?' 在 5 中不再支持）
+app.get('/files/*splat'): 匹配 /files/a, /files/a/b/c（通配符必须命名；Express 4 写 '/files/*'）
 ```
+
+> Express 5 使用 path-to-regexp v8：`*splat` 不匹配根路径，要同时匹配 `/` 写 `/{*splat}`；不再支持正则字符，多个路径请用数组。
 
 ---
 
@@ -66,7 +70,7 @@ app.get('/files/*'):     匹配 /files/a, /files/a/b/c（通配符）
 Express 核心路由分发（简化）：
 
 ```javascript
-// express/lib/router/index.js 核心逻辑（简化版）
+// Express 4: express/lib/router/index.js；Express 5 已把 Router 拆成独立的 pillarjs/router 包，核心逻辑（简化版）：
 function handle(req, res, out) {
   let idx = 0;
   const stack = this.stack; // 中间件数组
@@ -85,7 +89,8 @@ function handle(req, res, out) {
     
     // 调用中间件
     try {
-      layer.handle(err ? err : req, !err ? res : req, !err ? next : res /*, next if err */);
+      if (err) layer.handle(err, req, res, next);  // 错误中间件: (err, req, res, next)
+      else layer.handle(req, res, next);           // 普通中间件: (req, res, next)
     } catch (e) {
       next(e); // 同步错误自动传递
     }
@@ -122,17 +127,21 @@ app.get('/sync-throw', (req, res) => {
   throw new Error('sync error');
 });
 
-// 3. ⚠️ async 函数中的错误 Express 4.x 不会自动捕获！
+// 3. ⚠️ async 函数中的错误：Express 4.x 不会自动捕获！
 app.get('/async-throw', async (req, res, next) => {
   try {
     await someAsyncOperation();
   } catch (err) {
-    next(err); // 必须手动 next(err)
+    next(err); // Express 4 必须手动 next(err)
   }
 });
 
-// Express 5.x 会自动捕获 async 错误
-// 或使用 express-async-errors 包
+// ✅ Express 5：handler 返回的 rejected Promise 会自动转给错误中间件，等价于 next(err)
+app.get('/async-throw-v5', async (req, res) => {
+  await someAsyncOperation(); // 抛错/reject 无需 try/catch
+  res.json({ ok: true });
+});
+// Express 4 可用 express-async-errors 包做类似补丁
 ```
 
 ---
@@ -144,8 +153,8 @@ Express 对原生的 `IncomingMessage` 和 `ServerResponse` 进行了扩展：
 ### req 扩展
 ```javascript
 req.params    // 路由参数 { id: '123' }
-req.query     // 查询字符串 { page: '1' }
-req.body      // 请求体（需 bodyParser 中间件）
+req.query     // 查询字符串 { page: '1' }（Express 5：只读 getter，默认 simple 解析器）
+req.body      // 请求体（需 body 解析中间件；Express 5 中未解析时为 undefined，4.x 为 {}）
 req.headers   // 原始请求头
 req.path      // 路径 '/api/users'
 req.method    // 'GET', 'POST'...
@@ -182,10 +191,10 @@ res.locals             // 模板变量，对本次请求可见
 // 解析 JSON body（Express 4.16+）
 app.use(express.json({ limit: '10mb' }));
 
-// 解析 URL-encoded body（表单）
+// 解析 URL-encoded body（表单）；Express 5 起 extended 默认 false，要解析嵌套对象需显式写 true
 app.use(express.urlencoded({ extended: true }));
 
-// 静态文件服务
+// 静态文件服务（Express 5 起 dotfiles 默认 'ignore'，/.well-known 等需显式 dotfiles: 'allow'）
 app.use('/static', express.static('public', {
   maxAge: '1d',
   etag: true,
@@ -213,7 +222,7 @@ app.use(compression({ threshold: 1024 })); // 超过 1KB 才压缩
 // 限流
 app.use('/api', rateLimit({
   windowMs: 60 * 1000,  // 1 分钟
-  max: 100,             // 最多 100 次
+  limit: 100,           // 最多 100 次（express-rate-limit v7+ 用 limit，旧名为 max）
   message: { error: 'Too many requests' },
 }));
 ```
@@ -273,7 +282,7 @@ app.use('/api/users', usersRouter);
 ### 局限性
 | 问题 | Express 现状 | 解决方案 |
 |------|-------------|---------|
-| async 错误捕获 | Express 4.x 不自动捕获 | Express 5 / express-async-errors |
+| async 错误捕获 | Express 4.x 不自动捕获；Express 5 已内置 | 升级到 Express 5（4.x 可用 express-async-errors）|
 | 无 TypeScript 原生支持 | 需要 @types/express | 用 NestJS |
 | 无 DI 框架 | 手动管理依赖 | NestJS / Awilix |
 | 请求校验 | 无内置，用 joi/zod | 集成校验库 |
@@ -300,7 +309,25 @@ app.use('/api', authMiddleware);
 
 ---
 
-## 9. 练习 Checklist
+## 9. Express 4 → 5 迁移速查
+
+| 变化 | Express 4 | Express 5 |
+|------|-----------|-----------|
+| Node.js 要求 | — | ≥ 18 |
+| async 错误 | 需 `next(err)` | rejected Promise 自动转给错误中间件 |
+| 路径语法 | `'/files/*'`、`'/:id?'`、正则字符 | `'/files/*splat'`、`'/{*splat}'`、`'/:file{.:ext}'`（path-to-regexp v8）|
+| `req.body`（未解析）| `{}` | `undefined` |
+| `req.query` | 可写属性，默认 extended 解析 | 只读 getter，默认 simple 解析 |
+| `express.urlencoded` 的 `extended` 默认值 | `true` | `false` |
+| 已移除的签名 | `res.json(obj, status)`、`res.send(body, status)`、`res.redirect(url, status)`、`app.del()`、`res.sendfile()` | `res.status(s).json(obj)`、`res.redirect(s, url)`、`app.delete()`、`res.sendFile()` |
+| `express.static` 的 dotfiles | 默认可访问 | 默认 `ignore` |
+| `app.router` | 无 | 可用（指向基础 Router）|
+
+> 可用 `npx codemod@latest @expressjs/v5-migration-recipe` 自动迁移大部分语法差异。
+
+---
+
+## 10. 练习 Checklist
 
 - [ ] 运行 demo-mini-express.js，手动测试路由匹配、中间件链
 - [ ] 实现一个带有 logger → auth → rateLimit → handler 链的 Express 应用

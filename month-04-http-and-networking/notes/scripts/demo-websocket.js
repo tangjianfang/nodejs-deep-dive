@@ -180,14 +180,14 @@ function decodeFrame(buffer) {
   let maskingKey = null;
   if (masked) {
     if (buffer.length < offset + 4) return null;
-    maskingKey = buffer.slice(offset, offset + 4);
+    maskingKey = buffer.subarray(offset, offset + 4);
     offset += 4;
   }
 
   // 负载数据
   if (buffer.length < offset + payloadLen) return null;
 
-  const rawPayload = buffer.slice(offset, offset + payloadLen);
+  const rawPayload = buffer.subarray(offset, offset + payloadLen);
   
   // 解掩码
   let payload;
@@ -264,7 +264,7 @@ class WebSocketConnection {
       const frame = decodeFrame(this.buffer);
       if (!frame) break; // 数据不完整，等待更多数据
       
-      this.buffer = this.buffer.slice(frame.totalLength); // 消费已解析的帧
+      this.buffer = this.buffer.subarray(frame.totalLength); // 消费已解析的帧
       this._handleFrame(frame, handlers);
     }
   }
@@ -321,10 +321,13 @@ class WebSocketConnection {
         let reason = '';
         if (frame.payload.length >= 2) {
           code = frame.payload.readUInt16BE(0);
-          reason = frame.payload.slice(2).toString('utf8');
+          reason = frame.payload.subarray(2).toString('utf8');
         }
         handlers.onClose?.(code, reason);
-        this.socket.end();
+        // RFC 6455 §5.5.1：回一个 Close 帧（回显状态码）完成关闭握手；若是本端先发起 close()，则无需再回
+        if (!this.socket.writableEnded) {
+          this.socket.write(encodeFrame(OPCODE.CLOSE, frame.payload.subarray(0, 2)), () => this.socket.end());
+        }
         break;
       }
         
@@ -375,7 +378,7 @@ const server = net.createServer((socket) => {
       wsConn.send(JSON.stringify({ type: 'welcome', id, message: '连接成功！这是从零实现的 WebSocket 服务器 🎉' }));
       
       // 处理握手 buffer 中剩余的 WS 帧数据
-      const remaining = handshakeBuffer.slice(handshakeBuffer.indexOf('\r\n\r\n') + 4);
+      const remaining = handshakeBuffer.subarray(handshakeBuffer.indexOf('\r\n\r\n') + 4);
       if (remaining.length > 0) {
         wsConn.receiveData(remaining, makeHandlers(wsConn));
       }
@@ -414,7 +417,7 @@ function makeHandlers(conn) {
   return {
     onMessage(text, isBinary) {
       if (isBinary) {
-        console.log(`[WS#${conn.id}] 收到二进制消息: ${conn.id} bytes`);
+        console.log(`[WS#${conn.id}] 收到二进制消息: ${text.length} bytes`);
         conn.sendBinary(text); // echo back
         return;
       }
